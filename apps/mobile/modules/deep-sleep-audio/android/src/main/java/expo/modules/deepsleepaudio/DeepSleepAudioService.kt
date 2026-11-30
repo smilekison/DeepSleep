@@ -40,6 +40,7 @@ class DeepSleepAudioService : Service() {
   @Volatile private var firstChunkCommittedAtUtc: String? = null
   @Volatile private var recorder: AudioRecord? = null
   @Volatile private var worker: Thread? = null
+  private val workerMonitor = Object()
   private var sessionId: String? = null
   private var startedAtUtc: String? = null
   private var capturedSeconds = 0L
@@ -115,7 +116,7 @@ class DeepSleepAudioService : Service() {
     val stopIntent = Intent(this, DeepSleepAudioService::class.java).setAction(ACTION_STOP)
     val stopPending = PendingIntent.getService(this, 41, stopIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     val notification: Notification = NotificationCompat.Builder(this, channelId)
-      .setSmallIcon(applicationInfo.icon)
+      .setSmallIcon(android.R.drawable.ic_btn_speak_now)
       .setContentTitle("DeepSleep is recording")
       .setContentText("Tap Stop to end this sleep tracking session.")
       .setOngoing(true)
@@ -130,46 +131,60 @@ class DeepSleepAudioService : Service() {
   }
 
   private fun startWorker() {
+    if (worker?.isAlive == true) throw IllegalStateException("An audio worker is already active.")
     worker = Thread({
       Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
       val audio = recorder ?: return@Thread
       val chunk = ByteArray(CHUNK_BYTES)
-      var used = 0
       val readBuffer = ByteArray(READ_BYTES)
-      while (running) {
-        if (paused) {
-          try { Thread.sleep(100) } catch (_: InterruptedException) { }
-          continue
-        }
-        val count = audio.read(readBuffer, 0, readBuffer.size, AudioRecord.READ_BLOCKING)
-        if (count > 0) {
-          var offset = 0
-          while (offset < count) {
-            val copy = minOf(count - offset, chunk.size - used)
-            System.arraycopy(readBuffer, offset, chunk, used, copy)
-            used += copy
-            offset += copy
-            if (used == chunk.size) {
+      var used = 0
+      try {
+        while (running) {
+          if (paused) {
+            // Commit pending audio before the pause so a segment never spans a pause boundary.
+            if (used > 0) {
               writeEncryptedChunk(chunk, used)
+              java.util.Arrays.fill(chunk, 0)
               used = 0
             }
+            synchronized(workerMonitor) {
+              while (paused && running) workerMonitor.wait()
+            }
+            continue
           }
-        } else if (running && !paused) {
-          gapCount += 1
-          persist("interrupted", "Microphone capture reported a read error ($count).")
-          running = false
+          val count = audio.read(readBuffer, 0, readBuffer.size, AudioRecord.READ_BLOCKING)
+          if (count > 0) {
+            var offset = 0
+            while (offset < count) {
+              val copy = minOf(count - offset, chunk.size - used)
+              System.arraycopy(readBuffer, offset, chunk, used, copy)
+              used += copy
+              offset += copy
+              if (used == chunk.size) {
+                writeEncryptedChunk(chunk, used)
+                java.util.Arrays.fill(chunk, 0)
+                used = 0
+              }
+            }
+          } else if (running && !paused) {
+            gapCount += 1
+            running = false
+            persist("interrupted", "Microphone capture reported a read error ($count).")
+          }
         }
-      }
-      try {
-        if (used > 0 && (stopRequested || running)) writeEncryptedChunk(chunk, used)
+        if (used > 0 && stopRequested && writeFailure == null) writeEncryptedChunk(chunk, used)
       } catch (error: Throwable) {
         running = false
-        persist("failed", error.message ?: "Unable to commit the final audio chunk.")
-      }
-      audio.release()
-      recorder = null
-      if (prefs.getString("status", null) == "recording" || prefs.getString("status", null) == "finalising") {
-        persist("interrupted", "The recording service stopped unexpectedly.")
+        writeFailure = error.message ?: "Unable to commit audio data."
+        persist("failed", writeFailure)
+      } finally {
+        java.util.Arrays.fill(chunk, 0)
+        java.util.Arrays.fill(readBuffer, 0)
+        audio.release()
+        recorder = null
+        if (prefs.getString("status", null) == "recording" || prefs.getString("status", null) == "finalising") {
+          persist("interrupted", "The recording service stopped unexpectedly.")
+        }
       }
     }, "DeepSleep-AudioRecord").also { it.start() }
   }
@@ -201,8 +216,9 @@ class DeepSleepAudioService : Service() {
     val seconds = length.toLong() / (SAMPLE_RATE * 2L)
     appendManifest(target.name, seconds, length)
     capturedSeconds += seconds
-    if (firstChunkCommittedAtUtc == null) firstChunkCommittedAtUtc = Instant.now().toString()
+    firstChunkCommittedAtUtc = Instant.now().toString()
     chunkIndex += 1
+    prefs.edit().putString("lastCommittedAudioAtUtc", firstChunkCommittedAtUtc).apply()
     persist(if (paused) "paused" else "recording", null)
   }
 
@@ -239,13 +255,12 @@ class DeepSleepAudioService : Service() {
     if (!running || paused) return
     paused = true
     try { recorder?.stop() } catch (_: Throwable) { }
-    worker?.join(2_000)
-    if (worker?.isAlive == true) {
+    worker?.join(5_000)
+    if (worker?.isAlive != true || writeFailure != null) {
       running = false
-      persist("interrupted", "The audio worker did not reach a safe pause boundary.")
+      persist("interrupted", writeFailure ?: "The audio worker did not reach a safe pause boundary.")
       return
     }
-    worker = null
     persist("paused", null)
   }
 
@@ -254,8 +269,10 @@ class DeepSleepAudioService : Service() {
     try {
       val audio = recorder ?: throw IllegalStateException("The microphone recorder is unavailable.")
       audio.startRecording()
-      paused = false
-      startWorker()
+      synchronized(workerMonitor) {
+        paused = false
+        workerMonitor.notifyAll()
+      }
       persist("recording", null)
     } catch (error: Throwable) {
       running = false
@@ -265,7 +282,7 @@ class DeepSleepAudioService : Service() {
   }
 
   private fun stopCapture() {
-    if (!running) {
+    if (!running && prefs.getString("status", null) != "paused") {
       stopForeground(STOP_FOREGROUND_REMOVE)
       stopSelf()
       return
@@ -274,6 +291,7 @@ class DeepSleepAudioService : Service() {
     stopRequested = true
     running = false
     paused = false
+    synchronized(workerMonitor) { workerMonitor.notifyAll() }
     try { recorder?.stop() } catch (_: Throwable) { }
     worker?.join(10_000)
     if (writeFailure != null) {
@@ -291,10 +309,8 @@ class DeepSleepAudioService : Service() {
   private fun persist(status: String, reason: String?) {
     prefs.edit()
       .putString("status", status)
-      .putString("lastCommittedAudioAtUtc", if (chunkIndex > 0) Instant.now().toString() else null)
       .putString("sessionId", sessionId)
       .putString("startedAtUtc", startedAtUtc)
-      .putString("lastCommittedAudioAtUtc", if (chunkIndex > 0) prefs.getString("lastCommittedAudioAtUtc", null) else null)
       .putLong("capturedSeconds", capturedSeconds)
       .putInt("gapCount", gapCount)
       .putString("reason", reason)
