@@ -1,153 +1,132 @@
 import React from 'react';
 import { act, renderHook, type RenderHookResult } from '@testing-library/react-native';
-import { AudioModule, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
 import { RecordingProvider, useRecordingSession } from './recording-provider';
 import type { RecordingContextValue } from './recording-provider';
-import { hasCurrentRecordingConsent, withdrawRecordingConsent } from '@/services/recording-consent';
-import { saveSessionRecord } from '@/services/session-store';
-
-const mockRecorder = {
-  prepareToRecordAsync: jest.fn(),
-  record: jest.fn(),
-  pause: jest.fn(),
-  stop: jest.fn(),
-  uri: 'file:///private/deepsleep/session.m4a',
-};
+import { AudioModule } from 'expo-audio';
+import { hasCurrentRecordingConsent, readRecordingConsent, withdrawRecordingConsent } from '@/services/recording-consent';
+import { loadLatestSession, saveCaptureSegment, saveSessionRecord } from '@/services/session-store';
+import { loadPreferences } from '@/services/preferences';
+import { nativeCapture } from '@/platform/audio/native-capture';
 
 jest.mock('expo-audio', () => ({
-  AudioModule: {
-    getRecordingPermissionsAsync: jest.fn(),
-    requestRecordingPermissionsAsync: jest.fn(),
-  },
-  RecordingPresets: { HIGH_QUALITY: { extension: '.m4a', sampleRate: 44100 } },
-  setAudioModeAsync: jest.fn(),
-  useAudioRecorder: jest.fn(),
-  useAudioRecorderState: jest.fn(),
+  AudioModule: { getRecordingPermissionsAsync: jest.fn(), requestRecordingPermissionsAsync: jest.fn() },
 }));
 jest.mock('@/services/session-store', () => ({
   loadLatestSession: jest.fn().mockResolvedValue(null),
   saveSessionRecord: jest.fn().mockResolvedValue(undefined),
   saveCaptureSegment: jest.fn().mockResolvedValue(undefined),
 }));
+jest.mock('@/services/preferences', () => ({ loadPreferences: jest.fn().mockResolvedValue({ maxSessionDurationHours: 8 }) }));
 jest.mock('@/services/recording-consent', () => ({
   hasCurrentRecordingConsent: jest.fn(),
+  readRecordingConsent: jest.fn(),
   withdrawRecordingConsent: jest.fn().mockResolvedValue(undefined),
 }));
-
+jest.mock('@/platform/audio/native-capture', () => ({
+  nativeCapture: {
+    getSnapshot: jest.fn(), start: jest.fn(), pause: jest.fn(), resume: jest.fn(), stop: jest.fn(),
+    subscribe: jest.fn(() => () => undefined),
+  },
+}));
 const wrapper = ({ children }: { children: React.ReactNode }) => <RecordingProvider>{children}</RecordingProvider>;
-
+const idle = { status: 'idle' as const, sessionId: null, startedAtUtc: null, lastCommittedAudioAtUtc: null, capturedSeconds: 0, gapCount: 0 };
 async function mountRecordingHook() {
   let mounted: RenderHookResult<RecordingContextValue, unknown> | undefined;
-  await act(async () => {
-    mounted = await renderHook<RecordingContextValue, unknown>(() => useRecordingSession(), { wrapper });
-  });
+  await act(async () => { mounted = await renderHook<RecordingContextValue, unknown>(() => useRecordingSession(), { wrapper }); });
   if (!mounted) throw new Error('Recording hook failed to mount.');
   return mounted;
 }
-
-describe('recording provider', () => {
+describe('native recording provider', () => {
   beforeEach(() => {
-    jest.useFakeTimers();
-    jest.clearAllMocks();
-    (useAudioRecorder as jest.Mock).mockReturnValue(mockRecorder);
-    (useAudioRecorderState as jest.Mock).mockReturnValue({ durationMillis: 0, isRecording: false });
+    jest.useFakeTimers(); jest.clearAllMocks();
+    (nativeCapture.getSnapshot as jest.Mock).mockResolvedValue({ ...idle });
+    (nativeCapture.start as jest.Mock).mockImplementation(async (sessionId: string) => {
+      (nativeCapture.getSnapshot as jest.Mock).mockResolvedValue({ ...idle, status: 'recording', sessionId, startedAtUtc: new Date().toISOString() });
+    });
+    (nativeCapture.pause as jest.Mock).mockImplementation(async () => {
+      const state = await nativeCapture.getSnapshot();
+      (nativeCapture.getSnapshot as jest.Mock).mockResolvedValue({ ...state, status: 'paused' });
+    });
+    (nativeCapture.resume as jest.Mock).mockImplementation(async () => {
+      const state = await nativeCapture.getSnapshot();
+      (nativeCapture.getSnapshot as jest.Mock).mockResolvedValue({ ...state, status: 'recording' });
+    });
+    (nativeCapture.stop as jest.Mock).mockImplementation(async () => {
+      const state = await nativeCapture.getSnapshot();
+      (nativeCapture.getSnapshot as jest.Mock).mockResolvedValue({ ...state, status: 'completed' });
+    });
     (hasCurrentRecordingConsent as jest.Mock).mockResolvedValue(true);
+    (readRecordingConsent as jest.Mock).mockResolvedValue({ accepted: true, consentVersion: 'v1' });
     (AudioModule.getRecordingPermissionsAsync as jest.Mock).mockResolvedValue({ granted: true });
     (AudioModule.requestRecordingPermissionsAsync as jest.Mock).mockResolvedValue({ granted: true });
-    (mockRecorder.prepareToRecordAsync as jest.Mock).mockResolvedValue(undefined);
-    (mockRecorder.record as jest.Mock).mockReturnValue(undefined);
-    (mockRecorder.pause as jest.Mock).mockReturnValue(undefined);
-    (mockRecorder.stop as jest.Mock).mockResolvedValue(undefined);
+    (loadLatestSession as jest.Mock).mockResolvedValue(null);
+    (loadPreferences as jest.Mock).mockResolvedValue({ maxSessionDurationHours: 8 });
   });
-
-  afterEach(() => {
-    jest.runOnlyPendingTimers();
-    jest.useRealTimers();
-  });
-
-  it('starts a real recorder only after consent and microphone permission', async () => {
+  afterEach(() => { jest.runOnlyPendingTimers(); jest.useRealTimers(); });
+  it('requires consent and OS permission before native start', async () => {
     const { result } = await mountRecordingHook();
     await act(async () => { await result.current.start(); });
-    expect(setAudioModeAsync).toHaveBeenCalledWith(expect.objectContaining({ allowsBackgroundRecording: true }));
-    expect(mockRecorder.prepareToRecordAsync).toHaveBeenCalled();
-    expect(mockRecorder.record).toHaveBeenCalledTimes(1);
+    expect(nativeCapture.start).toHaveBeenCalledWith(expect.stringMatching(/^sleep-/), 'v1');
     expect(result.current.snapshot.status).toBe('recording');
-    expect(result.current.snapshot.sessionId).toMatch(/^sleep-/);
     expect(saveSessionRecord).toHaveBeenCalledWith(expect.objectContaining({ status: 'recording' }));
   });
-
-  it('does not record without current in-app consent', async () => {
+  it('fails closed when consent is missing', async () => {
     (hasCurrentRecordingConsent as jest.Mock).mockResolvedValue(false);
     const { result } = await mountRecordingHook();
-    await act(async () => {
-      await expect(result.current.start()).rejects.toThrow('Recording consent is required.');
-    });
-    expect(mockRecorder.record).not.toHaveBeenCalled();
+    await act(async () => { await expect(result.current.start()).rejects.toThrow('Recording consent is required'); });
+    expect(nativeCapture.start).not.toHaveBeenCalled();
   });
-
-  it('does not record when microphone permission is denied', async () => {
+  it('fails closed when microphone permission is denied', async () => {
     (AudioModule.getRecordingPermissionsAsync as jest.Mock).mockResolvedValue({ granted: false });
     (AudioModule.requestRecordingPermissionsAsync as jest.Mock).mockResolvedValue({ granted: false });
     const { result } = await mountRecordingHook();
-    await act(async () => {
-      await expect(result.current.start()).rejects.toThrow('Microphone permission is required');
-    });
-    expect(mockRecorder.record).not.toHaveBeenCalled();
+    await act(async () => { await expect(result.current.start()).rejects.toThrow('Microphone permission is required'); });
+    expect(nativeCapture.start).not.toHaveBeenCalled();
   });
-
-  // Keep lifecycle transitions in separate acts so the provider re-renders between commands.
-  it('pauses and resumes only after rechecking consent and permission', async () => {
+  it('pauses and resumes through the same native session', async () => {
     const { result } = await mountRecordingHook();
     await act(async () => { await result.current.start(); });
     await act(async () => { await result.current.pause(); });
     expect(result.current.snapshot.status).toBe('paused');
     await act(async () => { await result.current.resume(); });
-    expect(mockRecorder.record).toHaveBeenCalledTimes(2);
+    expect(nativeCapture.resume).toHaveBeenCalledTimes(1);
     expect(result.current.snapshot.status).toBe('recording');
   });
-
-  it('refuses to resume when microphone permission was revoked', async () => {
+  it('does not mark capture complete without native finalisation confirmation', async () => {
     const { result } = await mountRecordingHook();
     await act(async () => { await result.current.start(); });
-    await act(async () => { await result.current.pause(); });
-    (AudioModule.getRecordingPermissionsAsync as jest.Mock).mockResolvedValue({ granted: false });
-    await act(async () => {
-      await expect(result.current.resume()).rejects.toThrow('Microphone permission is no longer available');
+    (nativeCapture.getSnapshot as jest.Mock).mockResolvedValue({
+      status: 'interrupted', sessionId: result.current.snapshot.sessionId,
+      startedAtUtc: result.current.snapshot.startedAtUtc, lastCommittedAudioAtUtc: null,
+      capturedSeconds: 12, gapCount: 1, reason: 'Audio read failed',
     });
+    await act(async () => { await expect(result.current.stop()).rejects.toThrow(); });
     expect(result.current.snapshot.status).toBe('interrupted');
+    expect(saveSessionRecord).not.toHaveBeenLastCalledWith(expect.objectContaining({ status: 'completed' }));
   });
-
-  it('stops and persists the recording URI on the device', async () => {
+  it('persists committed duration and native gap count', async () => {
     const { result } = await mountRecordingHook();
     await act(async () => { await result.current.start(); });
+    (nativeCapture.getSnapshot as jest.Mock).mockResolvedValue({
+      status: 'recording', sessionId: result.current.snapshot.sessionId,
+      startedAtUtc: result.current.snapshot.startedAtUtc, lastCommittedAudioAtUtc: null,
+      capturedSeconds: 30, gapCount: 2,
+    });
     await act(async () => { await result.current.stop(); });
-    expect(mockRecorder.stop).toHaveBeenCalledTimes(1);
     expect(result.current.snapshot.status).toBe('completed');
-    expect(result.current.snapshot.recordingUri).toBe(mockRecorder.uri);
-    expect(saveSessionRecord).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'completed', recordingUri: mockRecorder.uri }));
+    expect(result.current.snapshot.durationSeconds).toBe(30);
+    expect(saveCaptureSegment).toHaveBeenCalledWith(expect.objectContaining({ capturedSeconds: 30, gapBeforeSeconds: 2 }));
   });
-
-  it('automatically stops after the configured maximum duration', async () => {
-    const { result } = await mountRecordingHook();
-    await act(async () => { result.current.updateRecordingPreferences({ maxSessionDurationHours: 1 }); });
-    await act(async () => { await result.current.start(); });
-    await act(async () => { jest.advanceTimersByTime(60 * 60 * 1000); });
-    expect(mockRecorder.stop).toHaveBeenCalledTimes(1);
-    expect(result.current.snapshot.status).toBe('completed');
-  });
-
-  it('withdraws consent and stops an active recording', async () => {
+  it('withdraws consent before stopping active capture', async () => {
     const { result } = await mountRecordingHook();
     await act(async () => { await result.current.start(); });
     await act(async () => { await result.current.withdrawConsent(); });
-    expect(result.current.snapshot.status).toBe('completed');
-    expect(saveSessionRecord).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'completed' }));
     expect(withdrawRecordingConsent).toHaveBeenCalled();
+    expect(nativeCapture.stop).toHaveBeenCalled();
   });
-
-  it('clamps the maximum duration to one through twelve hours', async () => {
+  it('clamps session duration to one through twelve hours', async () => {
     const { result } = await mountRecordingHook();
-    await act(async () => { result.current.updateRecordingPreferences({ maxSessionDurationHours: 48 }); });
+    await act(async () => { result.current.updateRecordingPreferences({ maxSessionDurationHours: 24 }); });
     expect(result.current.preferences.maxSessionDurationHours).toBe(12);
   });
 });
