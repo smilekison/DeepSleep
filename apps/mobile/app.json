@@ -7,7 +7,9 @@
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
-    "experiments": { "typedRoutes": true },
+    "experiments": {
+      "typedRoutes": true
+    },
     "plugins": [
       "expo-router",
       [
@@ -38,7 +40,12 @@
         "FOREGROUND_SERVICE",
         "FOREGROUND_SERVICE_MICROPHONE"
       ],
-      "blockedPermissions": ["android.permission.READ_MEDIA_AUDIO"]
+      "blockedPermissions": [
+        "android.permission.READ_MEDIA_AUDIO"
+      ]
+    },
+    "extra": {
+      "router": {}
     }
   }
 }
