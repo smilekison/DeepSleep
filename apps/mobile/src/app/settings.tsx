@@ -18,12 +18,14 @@ import {
 import { loadPreferences, savePreferences } from '@/services/preferences';
 import { syncLocalNotifications } from '@/services/local-notifications';
 import { useAppTheme } from '@/theme/use-app-theme';
+import { useRecordingSession } from '@/features/sessions/recording-provider';
 
 const retentionOptions = [0, 1, 3, 7, 14, 30] as const;
 const clipRetentionOptions = [1, 3, 7, 14, 30] as const;
 
 export default function SettingsScreen() {
   const { colors } = useAppTheme();
+  const { updateRecordingPreferences } = useRecordingSession();
   const [preferences, setPreferences] = useState<DeepSleepPreferences>(DEFAULT_PREFERENCES);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -94,16 +96,16 @@ export default function SettingsScreen() {
         <Text style={[styles.title, { color: colors.text }]}>Privacy & settings</Text>
         <Text style={styles.body}>These preferences are stored locally on this device. No account or analytics are used.</Text>
 
-        <Section title="Recording preferences" description="These values are saved now and will be enforced by the native recorder as that feature is completed.">
+        <Section title="Recording preferences" description="Maximum duration is enforced by the app during active recording. Other retention controls remain pending encrypted storage.">
           <View style={styles.row}>
             <View style={styles.flex}>
               <Text style={[styles.rowTitle, { color: colors.text }]}>Maximum session duration</Text>
               <Text style={[styles.helper, { color: colors.muted }]}>Choose a limit from 1 to 12 hours</Text>
             </View>
             <View style={styles.stepper}>
-              <Pressable accessibilityRole="button" accessibilityLabel="Decrease maximum duration" onPress={() => setPreferences((current) => ({ ...current, maxSessionDurationHours: Math.max(1, current.maxSessionDurationHours - 1) }))} style={[styles.stepButton, { backgroundColor: colors.accentSoft }]}><Text style={[styles.stepText, { color: colors.accent }]}>−</Text></Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel="Decrease maximum duration" onPress={() => setPreferences((current) => { const next = { ...current, maxSessionDurationHours: Math.max(1, current.maxSessionDurationHours - 1) }; updateRecordingPreferences({ maxSessionDurationHours: next.maxSessionDurationHours }); return next; })} style={[styles.stepButton, { backgroundColor: colors.accentSoft }]}><Text style={[styles.stepText, { color: colors.accent }]}>−</Text></Pressable>
               <Text style={[styles.stepValue, { color: colors.text }]}>{preferences.maxSessionDurationHours}h</Text>
-              <Pressable accessibilityRole="button" accessibilityLabel="Increase maximum duration" onPress={() => setPreferences((current) => ({ ...current, maxSessionDurationHours: Math.min(12, current.maxSessionDurationHours + 1) }))} style={styles.stepButton}><Text style={styles.stepText}>+</Text></Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel="Increase maximum duration" onPress={() => setPreferences((current) => { const next = { ...current, maxSessionDurationHours: Math.min(12, current.maxSessionDurationHours + 1) }; updateRecordingPreferences({ maxSessionDurationHours: next.maxSessionDurationHours }); return next; })} style={styles.stepButton}><Text style={styles.stepText}>+</Text></Pressable>
             </View>
           </View>
           <View style={[styles.separator, { backgroundColor: colors.border }]} />
