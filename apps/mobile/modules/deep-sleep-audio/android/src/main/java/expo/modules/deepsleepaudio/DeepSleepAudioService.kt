@@ -61,7 +61,7 @@ class DeepSleepAudioService : Service() {
   }
 
   private fun startCapture(intent: Intent) {
-    if (running) {
+    if (running || paused) {
       if (sessionId == intent.getStringExtra(EXTRA_SESSION_ID)) return
       persist("interrupted", "A different native session is already active.")
       return
@@ -321,6 +321,8 @@ class DeepSleepAudioService : Service() {
     if (running) {
       running = false
       try { recorder?.stop() } catch (_: Throwable) { }
+      synchronized(workerMonitor) { workerMonitor.notifyAll() }
+      worker?.join(2_000)
       persist("interrupted", "Android stopped the recording service.")
     }
     super.onDestroy()
