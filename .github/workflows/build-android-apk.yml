@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: deepsleep-android-apk
+  group: ${{ github.workflow }}-${{ github.ref }}-apk
   cancel-in-progress: false
 
 jobs:
