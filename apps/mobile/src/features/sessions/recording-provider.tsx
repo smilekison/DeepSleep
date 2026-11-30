@@ -94,6 +94,11 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
     return () => { active = false; };
   }, []);
 
+  const clearAutoStop = useCallback(() => {
+    if (autoStopRef.current) clearTimeout(autoStopRef.current);
+    autoStopRef.current = null;
+  }, []);
+
   const withdrawConsent = useCallback(async () => {
     if (autoStopRef.current) clearTimeout(autoStopRef.current);
     // Persist the withdrawal before touching the microphone so a crash cannot
@@ -103,11 +108,6 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
       await stop();
     }
   }, [snapshot.status, stop]);
-
-  const clearAutoStop = useCallback(() => {
-    if (autoStopRef.current) clearTimeout(autoStopRef.current);
-    autoStopRef.current = null;
-  }, []);
 
   const updateRecordingPreferences = useCallback((next: RecordingPreferences) => {
     const safeHours = Number.isFinite(next.maxSessionDurationHours) ? Math.min(12, Math.max(1, Math.floor(next.maxSessionDurationHours))) : 8;
