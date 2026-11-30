@@ -1,6 +1,6 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import * as SQLite from 'expo-sqlite';
-import { deleteSessionAndAudio, listCaptureSegments, listRecentSessions, loadLatestSession, saveCaptureSegment, saveSessionRecord } from './session-store';
+import { deleteSessionAndAudio, getCaptureCoverageSummary, listCaptureSegments, listRecentSessions, loadLatestSession, saveCaptureSegment, saveSessionRecord } from './session-store';
 import { deleteRecordingFile } from './recording-files';
 
 jest.mock('./recording-files', () => ({ deleteRecordingFile: jest.fn(async () => true) }));
@@ -86,6 +86,39 @@ describe('local session metadata repository', () => {
       getAllAsync: jest.fn(async () => segments),
     });
     await expect(listCaptureSegments('sleep-1')).resolves.toEqual(segments);
+  });
+
+  it('returns unknown coverage when no capture segments exist', async () => {
+    (SQLite.openDatabaseAsync as jest.Mock).mockResolvedValue({
+      execAsync: jest.fn(async () => undefined),
+      runAsync: jest.fn(async () => ({ changes: 1 })),
+      getFirstAsync: jest.fn(async () => null),
+      getAllAsync: jest.fn(async () => []),
+    });
+    await expect(getCaptureCoverageSummary('sleep-empty')).resolves.toMatchObject({
+      sessionId: 'sleep-empty',
+      segmentCount: 0,
+      capturedSeconds: 0,
+      coveragePercent: null,
+    });
+  });
+
+  it('calculates measured capture coverage and leaves gaps explicit', async () => {
+    (SQLite.openDatabaseAsync as jest.Mock).mockResolvedValue({
+      execAsync: jest.fn(async () => undefined),
+      runAsync: jest.fn(async () => ({ changes: 1 })),
+      getFirstAsync: jest.fn(async () => null),
+      getAllAsync: jest.fn(async () => [
+        { id: 'a', sessionId: 'sleep-3', startedAtUtc: '2026-11-30T20:00:00.000Z', endedAtUtc: '2026-11-30T20:30:00.000Z', capturedSeconds: 1800, status: 'paused', gapBeforeSeconds: 0, recordingUri: null },
+        { id: 'b', sessionId: 'sleep-3', startedAtUtc: '2026-11-30T20:45:00.000Z', endedAtUtc: '2026-11-30T21:00:00.000Z', capturedSeconds: 900, status: 'completed', gapBeforeSeconds: 900, recordingUri: null },
+      ]),
+    });
+    await expect(getCaptureCoverageSummary('sleep-3')).resolves.toMatchObject({
+      segmentCount: 2,
+      capturedSeconds: 2700,
+      gapSeconds: 900,
+      coveragePercent: 75,
+    });
   });
 
   it('returns null when there is no saved session', async () => {
