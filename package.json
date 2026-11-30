@@ -1,1 +1,38 @@
-{"name":"deepsleep","private":true,"version":"0.2.0","packageManager":"npm@11.6.2","workspaces":["apps/*","packages/*"],"scripts":{"dev":"npm run dev --workspace @deepsleep/web","dev:web":"npm run dev --workspace @deepsleep/web","dev:mobile":"npm run start --workspace @deepsleep/mobile","typecheck":"npm run typecheck --workspaces --if-present","lint":"npm run lint --workspaces --if-present","format":"prettier --write .","format:check":"prettier --check .","test":"npm run test --workspaces --if-present","test:ci":"npm run test:ci --workspaces --if-present","doctor":"npm run doctor --workspace @deepsleep/mobile","web:build":"npm run build --workspace @deepsleep/web","mobile:android":"npm run android --workspace @deepsleep/mobile","mobile:ios":"npm run ios --workspace @deepsleep/mobile"},"devDependencies":{"prettier":"^3.6.2","typescript":"^5.9.3"},"engines":{"node":">=22.13.0"}}
+{
+  "name": "deepsleep",
+  "private": true,
+  "version": "0.2.0",
+  "packageManager": "npm@11.6.2",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace @deepsleep/web",
+    "dev:web": "npm run dev --workspace @deepsleep/web",
+    "dev:mobile": "npm run start --workspace @deepsleep/mobile",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "npm run test --workspaces --if-present",
+    "test:ci": "npm run test:ci --workspaces --if-present",
+    "doctor": "npm run doctor --workspace @deepsleep/mobile",
+    "web:build": "npm run build --workspace @deepsleep/web",
+    "mobile:android": "npm run android --workspace @deepsleep/mobile",
+    "mobile:ios": "npm run ios --workspace @deepsleep/mobile"
+  },
+  "devDependencies": {
+    "prettier": "^3.6.2",
+    "typescript": "^5.9.3",
+    "@eslint/js": "^9.0.0",
+    "eslint": "^9.0.0",
+    "eslint-config-expo": "~10.0.0",
+    "eslint-config-next": "^16.1.0",
+    "@typescript-eslint/parser": "^8.0.0",
+    "typescript-eslint": "^8.0.0"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  }
+}
