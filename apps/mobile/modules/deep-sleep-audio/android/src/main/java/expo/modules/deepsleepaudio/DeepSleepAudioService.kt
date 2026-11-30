@@ -216,9 +216,10 @@ class DeepSleepAudioService : Service() {
     val seconds = length.toLong() / (SAMPLE_RATE * 2L)
     appendManifest(target.name, seconds, length)
     capturedSeconds += seconds
-    firstChunkCommittedAtUtc = Instant.now().toString()
+    val committedAtUtc = Instant.now().toString()
+    firstChunkCommittedAtUtc = firstChunkCommittedAtUtc ?: committedAtUtc
     chunkIndex += 1
-    prefs.edit().putString("lastCommittedAudioAtUtc", firstChunkCommittedAtUtc).apply()
+    prefs.edit().putString("lastCommittedAudioAtUtc", committedAtUtc).apply()
     persist(if (paused) "paused" else "recording", null)
   }
 
