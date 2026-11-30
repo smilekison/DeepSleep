@@ -109,10 +109,10 @@ export default function App(): React.JSX.Element {
             <TouchableOpacity
               accessibilityRole="button"
               accessibilityLabel="Start a sleep tracking session"
-              disabled={capture.status === 'recording' || capture.status === 'preparing'}
+              disabled={capture.status === 'unavailable' || capture.status === 'recording' || capture.status === 'preparing'}
               onPress={() => void beginSession()}
               style={styles.primaryButton}>
-              <Text style={styles.primaryButtonText}>Start a session</Text>
+              <Text style={styles.primaryButtonText}>{capture.status === 'unavailable' ? 'Recorder not installed yet' : 'Start a session'}</Text>
             </TouchableOpacity>
             <TouchableOpacity
               accessibilityRole="button"
