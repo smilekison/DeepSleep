@@ -136,8 +136,6 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
 
       const startedAtUtc = new Date().toISOString();
       const sessionId = `sleep-${Date.now()}`;
-      segmentStartedAtRef.current = startedAtUtc;
-      segmentIdRef.current = `segment-${sessionId}-1`;
       const preparing: RecordingSnapshot = {
         status: 'preparing', sessionId, startedAtUtc, endedAtUtc: null,
         durationSeconds: 0, recordingUri: null, error: null,
@@ -146,6 +144,8 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
       // Write metadata before activating the microphone. If persistence fails,
       // there must be no untracked recording.
       await saveSessionRecord(preparing);
+      segmentStartedAtRef.current = startedAtUtc;
+      segmentIdRef.current = `segment-${sessionId}-1`;
       recorder.record();
 
       const recording = { ...preparing, status: 'recording' as const };
@@ -219,10 +219,12 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
       if (!permission.granted) throw new Error('Microphone permission is no longer available. Re-enable it before resuming.');
 
       const resumed = { ...snapshot, status: 'recording' as const, error: null };
-      await saveSessionRecord(resumed);
       const nowUtc = new Date().toISOString();
-      segmentStartedAtRef.current = nowUtc;
-      segmentIdRef.current = `segment-${snapshot.sessionId}-${Date.now()}`;
+      await saveSessionRecord(resumed);
+      if (snapshot.sessionId) {
+        segmentStartedAtRef.current = nowUtc;
+        segmentIdRef.current = `segment-${snapshot.sessionId}-${Date.now()}`;
+      }
       recorder.record();
       setSnapshot(resumed);
     } catch (cause) {
