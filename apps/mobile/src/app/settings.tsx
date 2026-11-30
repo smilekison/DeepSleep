@@ -1,14 +1,22 @@
 import { SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Link } from 'expo-router';
+import { withdrawRecordingConsent } from '@/services/recording-consent';
 
 const items = [
-  ['Recording consent', 'Review the purpose-specific recording disclosure before enabling capture.'],
-  ['Audio retention', 'Event clips are off by default. Retention controls will be available before clip saving is enabled.'],
+  ['Recording consent', 'Purpose-specific recording consent is required before every session.'],
+  ['Audio retention', 'Event clips are off by default. Retention controls will appear before clip saving is enabled.'],
   ['Diagnostics', 'Optional diagnostics are disabled in the Phase 1 baseline.'],
-  ['Delete my data', 'A verified deletion workflow for session metadata, audio segments and derived clips is a release requirement.'],
+  ['Delete my data', 'Verified deletion for session metadata, audio segments and derived clips is a release requirement.'],
 ];
 
 export default function SettingsScreen() {
-  return <SafeAreaView style={styles.safe}><ScrollView contentContainerStyle={styles.content}><Text style={styles.eyebrow}>YOUR CONTROL</Text><Text style={styles.title}>Privacy & settings</Text><Text style={styles.body}>The controls shown here define the settings layout. Destructive data operations will not appear as active until the storage implementation can verify deletion.</Text>{items.map(([title, description]) => <View key={title} style={styles.card}><Text style={styles.cardTitle}>{title}</Text><Text style={styles.body}>{description}</Text></View>)}</ScrollView></SafeAreaView>;
+  return <SafeAreaView style={styles.safe}><ScrollView contentContainerStyle={styles.content}>
+    <Text style={styles.eyebrow}>YOUR CONTROL</Text><Text style={styles.title}>Privacy & settings</Text>
+    <Text style={styles.body}>These settings describe the privacy baseline. Destructive data operations will not appear as active until storage can verify complete deletion.</Text>
+    {items.map(([title, description]) => <View key={title} style={styles.card}><Text style={styles.cardTitle}>{title}</Text><Text style={styles.body}>{description}</Text></View>)}
+    <Link href="/consent" style={styles.link}>Review recording disclosure</Link>
+    <Text style={styles.note}>To withdraw recording consent now, return to the consent flow. A persistent settings action and recording-stop orchestration remain to be completed.</Text>
+  </ScrollView></SafeAreaView>;
 }
 
 const styles = StyleSheet.create({
@@ -19,4 +27,6 @@ const styles = StyleSheet.create({
   body: { color: '#6E7E75', fontSize: 13, lineHeight: 21, marginTop: 8 },
   card: { backgroundColor: '#FFFFFF', padding: 18, borderRadius: 18, borderColor: '#E3EAE5', borderWidth: 1, marginTop: 14 },
   cardTitle: { color: '#20372B', fontSize: 15, fontWeight: '700' },
+  link: { color: '#245A48', fontSize: 14, fontWeight: '700', marginTop: 20 },
+  note: { color: '#87958D', fontSize: 11, lineHeight: 17, marginTop: 14 },
 });

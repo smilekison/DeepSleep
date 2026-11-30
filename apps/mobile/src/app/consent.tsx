@@ -1,9 +1,27 @@
 import { useState } from 'react';
 import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
+import { grantRecordingConsent } from '@/services/recording-consent';
 
 export default function ConsentScreen() {
   const [accepted, setAccepted] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const continueToSession = async () => {
+    if (!accepted || saving) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await grantRecordingConsent(new Date().toISOString());
+      router.replace('/session');
+    } catch {
+      setError('Your consent choice could not be saved securely. Please try again.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <SafeAreaView style={styles.safe}>
       <ScrollView contentContainerStyle={styles.content}>
@@ -21,8 +39,9 @@ export default function ConsentScreen() {
           <View style={[styles.check, accepted && styles.checked]}>{accepted ? <Text style={styles.tick}>✓</Text> : null}</View>
           <Text style={styles.choiceText}>I understand and agree to overnight sound analysis on this device.</Text>
         </Pressable>
-        <Pressable disabled={!accepted} accessibilityRole="button" onPress={() => router.replace('/session')} style={[styles.button, !accepted && styles.disabled]}>
-          <Text style={styles.buttonText}>Continue</Text>
+        {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
+        <Pressable disabled={!accepted || saving} accessibilityRole="button" onPress={() => void continueToSession()} style={[styles.button, (!accepted || saving) && styles.disabled]}>
+          <Text style={styles.buttonText}>{saving ? 'Saving securely…' : 'Continue'}</Text>
         </Pressable>
         <Text style={styles.note}>This consent is separate from the Terms of Service and operating-system microphone permission. The recording feature is not yet enabled in this development build.</Text>
       </ScrollView>
@@ -46,5 +65,6 @@ const styles = StyleSheet.create({
   button: { backgroundColor: '#245A48', alignItems: 'center', padding: 16, borderRadius: 14, marginTop: 24 },
   disabled: { opacity: 0.4 },
   buttonText: { color: '#FFFFFF', fontWeight: '700', fontSize: 15 },
+  error: { color: '#A13E32', fontSize: 12, marginTop: 12 },
   note: { color: '#87958D', fontSize: 11, lineHeight: 17, marginTop: 18 },
 });
