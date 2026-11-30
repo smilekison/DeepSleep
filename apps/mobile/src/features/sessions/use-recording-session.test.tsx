@@ -27,6 +27,7 @@ jest.mock('@/services/session-store', () => ({
   loadLatestSession: jest.fn().mockResolvedValue(null),
   saveSessionRecord: jest.fn().mockResolvedValue(undefined),
   saveCaptureSegment: jest.fn().mockResolvedValue(undefined),
+  saveCaptureSegment: jest.fn().mockResolvedValue(undefined),
 }));
 jest.mock('@/services/recording-consent', () => ({
   hasCurrentRecordingConsent: jest.fn(),
