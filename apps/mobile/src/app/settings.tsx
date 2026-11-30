@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -157,7 +157,7 @@ export default function SettingsScreen() {
   );
 }
 
-function Section({ title, description, children }: { title: string; description: string; children: React.ReactNode }) {
+function Section({ title, description, children }: { title: string; description: string; children: ReactNode }) {
   return <View style={styles.section}>
     <Text style={styles.sectionTitle}>{title}</Text>
     <Text style={styles.helper}>{description}</Text>
