@@ -67,7 +67,8 @@ export default function App(): React.JSX.Element {
     if (capture.status === 'recording' || capture.status === 'paused') {
       await nativeAudioCapture.stop().catch(() => undefined);
     }
-    await AsyncStorage.removeItem(CONSENT_STORAGE_KEY);
+    const withdrawn = createRecordingConsent(false, new Date().toISOString());
+    await AsyncStorage.setItem(CONSENT_STORAGE_KEY, JSON.stringify(withdrawn));
     setConsent(null);
   };
 
