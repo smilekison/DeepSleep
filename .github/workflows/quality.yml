@@ -18,13 +18,15 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install dependencies
+      - name: Install workspace dependencies
         run: npm install --no-audit --no-fund
-      - name: Type-check
+      - name: Type-check all workspaces
         run: npm run typecheck
-      - name: Lint
+      - name: Lint all workspaces
         run: npm run lint
+      - name: Unit tests
+        run: npm test
       - name: Format check
         run: npm run format:check
-      - name: Unit tests
-        run: npm test -- --coverage
+      - name: Build web dashboard
+        run: npm run web:build
