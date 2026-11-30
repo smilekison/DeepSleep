@@ -6,11 +6,14 @@ import { useRecordingSession } from '@/features/sessions/use-recording-session';
 export default function SessionScreen() {
   const { snapshot, busy, start, pause, resume, stop } = useRecordingSession();
   const [error, setError] = useState<string | null>(null);
+  const [actionBusy, setActionBusy] = useState(false);
 
   const runAction = async (action: () => Promise<void>) => {
     setError(null);
+    setActionBusy(true);
     try { await action(); }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'The recorder is not available.'); }
+    finally { setActionBusy(false); }
   };
 
   const unavailable = snapshot.status === 'unavailable';
@@ -29,11 +32,11 @@ export default function SessionScreen() {
           <Text style={styles.status}>{snapshot.status.replace('-', ' ').toUpperCase()}</Text>
           <Text style={styles.body}>{snapshot.reason ?? 'Native recorder status will be shown here.'}</Text>
           {snapshot.gapCount > 0 ? <Text style={styles.warning}>{snapshot.gapCount} capture gap(s) detected. These will be shown in your report.</Text> : null}
-          <Pressable disabled={busy || unavailable} accessibilityRole="button" onPress={action} style={[styles.button, (busy || unavailable) && styles.disabled]}>
-            <Text style={styles.buttonText}>{busy ? 'Please wait…' : snapshot.status === 'recording' ? 'Pause session' : snapshot.status === 'paused' ? 'Resume session' : 'Start session'}</Text>
+          <Pressable disabled={busy || actionBusy || unavailable} accessibilityRole="button" onPress={action} style={[styles.button, (busy || actionBusy || unavailable) && styles.disabled]}>
+            <Text style={styles.buttonText}>{actionBusy ? 'Please wait…' : snapshot.status === 'recording' ? 'Pause session' : snapshot.status === 'paused' ? 'Resume session' : unavailable ? 'Recorder not installed' : 'Start session'}</Text>
           </Pressable>
           {snapshot.status === 'recording' || snapshot.status === 'paused' ? (
-            <Pressable disabled={busy} accessibilityRole="button" onPress={() => void runAction(stop)} style={styles.stopButton}><Text style={styles.stopText}>Stop and finalise</Text></Pressable>
+            <Pressable disabled={busy || actionBusy} accessibilityRole="button" onPress={() => void runAction(stop)} style={styles.stopButton}><Text style={styles.stopText}>Stop and finalise</Text></Pressable>
           ) : null}
           {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
         </View>
