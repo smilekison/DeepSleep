@@ -105,7 +105,7 @@ class DeepSleepAudioService : Service() {
     val stopIntent = Intent(this, DeepSleepAudioService::class.java).setAction(ACTION_STOP)
     val stopPending = PendingIntent.getService(this, 41, stopIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     val notification: Notification = NotificationCompat.Builder(this, channelId)
-      .setSmallIcon(applicationInfo.icon)
+      .setSmallIcon(android.R.drawable.ic_btn_speak_now)
       .setContentTitle("DeepSleep is recording")
       .setContentText("Tap Stop to end this sleep tracking session.")
       .setOngoing(true)
