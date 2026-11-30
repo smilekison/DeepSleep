@@ -52,25 +52,25 @@ export const phaseOneFeatures: PhaseOneFeature[] = [
 
 
 export const deliveryMilestones = [
-  { id: 'consent-entry', title: 'Consent-gated app entry', detail: 'Returning users are routed to the session screen only when valid recording consent can be read; missing or unreadable consent fails closed.', commit: '3e21a6ffc5b8e4f9a5c0f54fbf711c2aab0c3603' },
-  { id: 'recorder-ordering', title: 'Recorder lifecycle persistence', detail: 'Session state is persisted around native recorder transitions, with permission and consent rechecks before resume.', commit: 'c1b19a33a07134b52ca300f34bfd68842a6a9782' },
-  { id: 'withdrawal', title: 'Consent withdrawal stops capture', detail: 'A withdrawal action stops an active recording rather than allowing capture to continue under withdrawn consent.', commit: '736ff1f08e166e42b95ae20bf97180cf9d0fc0e7' },
-  { id: 'local-delete', title: 'Local recording deletion', detail: 'History deletion removes the app-private audio file first and retains metadata if file deletion fails.', commit: 'ce51aa01333108deb52cef75c88c94b1eb525f0f' },
-  { id: 'capture-manifest', title: 'Capture-segment manifest', detail: 'SQLite stores segment boundaries, captured-time estimates and known gaps for a session.', commit: '68d4afc67990e820241894976cf1db94f9101fc1' },
-  { id: 'report-summary', title: 'Coverage-aware report foundation', detail: 'The report displays segment counts and timestamp-derived estimates with a caveat; it does not claim verified sleep duration or native audio coverage.', commit: 'b87018c50f90bc5a3451b83f7f658c6c8e0a4b58' },
+  { id: 'consent-entry', title: 'Consent-gated app entry', detail: 'Returning users must have current versioned consent; unreadable or withdrawn consent fails closed.', commit: '3e21a6ffc5b8e4f9a5c0f54fbf711c2aab0c3603' },
+  { id: 'native-module', title: 'Android native capture module', detail: 'AudioRecord foreground service, app-private AES-GCM chunks and durable manifest source added; device validation remains open.', commit: '04534eba127deeb25f46392afe25d2475c8947b7' },
+  { id: 'native-worker', title: 'Single-worker pause/resume safety', detail: 'One bounded PCM worker owns the read loop, commits the partial chunk at pause, clears temporary buffers and avoids duplicate readers.', commit: 'a5089c28138e13dc13f68d1dd512cee7cfcdea33' },
+  { id: 'native-delete', title: 'Native session deletion', detail: 'Deletion bridge refuses active sessions and removes the app-private encrypted session directory before SQLite history is removed.', commit: 'f84d043eba5e5259ae26f0250ec64af2a09abdd2' },
+  { id: 'provider-bridge', title: 'Provider-to-native integration', detail: 'Recording provider uses typed native capture methods, verifies native completion and reconciles the snapshot at app startup.', commit: 'f84d043eba5e5259ae26f0250ec64af2a09abdd2' },
+  { id: 'report-summary', title: 'Coverage-aware report foundation', detail: 'Report displays observed metadata with caveats; it does not claim verified sleep duration or clinical sleep stages.', commit: 'b87018c50f90bc5a3451b83f7f658c6c8e0a4b58' },
 ] as const;
 
 export const androidBuildSnapshot = {
   status: 'needs-validation' as Status,
-  message: 'The APK workflow exists, but its latest recorded run failed at mobile TypeScript validation on commit 789749d. The renderHook test correction was committed afterwards. The active delivery branch has not yet produced a verified APK artifact.',
+  message: 'APK build, native module compilation and APK size have not yet been measured for this delivery branch. A connected build environment is required before the artifact can be described as installable.',
   workflowUrl: 'https://github.com/smilekison/DeepSleep/actions/workflows/build-android-apk.yml',
   previousRunUrl: 'https://github.com/smilekison/DeepSleep/actions/runs/46376304594',
 };
 
 export const releaseGates = [
-  { id: 'apk', name: 'Android debug build', description: 'Successful current-main CI run and downloadable APK artifact.', status: 'needs-validation' as Status },
-  { id: 'capture', name: 'Capture reliability', description: 'Locked-screen overnight capture and explicit gap reporting.', status: 'not-started' as Status },
-  { id: 'privacy', name: 'Privacy and deletion', description: 'Consent, encryption, retention and verified deletion.', status: 'not-started' as Status },
+  { id: 'apk', name: 'Android debug build', description: 'Native module compiles and a current-branch APK is produced with a recorded file size.', status: 'needs-validation' as Status },
+  { id: 'capture', name: 'Capture reliability', description: 'Locked-screen overnight capture, pause/resume boundaries and explicit gap reporting.', status: 'not-started' as Status },
+  { id: 'privacy', name: 'Privacy and deletion', description: 'Consent, encryption, manifest integrity, retention and verified deletion.', status: 'not-started' as Status },
   { id: 'model', name: 'Snoring model quality', description: 'Independent speaker, device and environment holdout evaluation.', status: 'not-started' as Status },
   { id: 'recovery', name: 'Interruption recovery', description: 'Process death, calls, low power/storage and route changes.', status: 'not-started' as Status },
   { id: 'store', name: 'Store and legal review', description: 'Policy disclosures and market-specific legal approval.', status: 'not-started' as Status },

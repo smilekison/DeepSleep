@@ -58,6 +58,7 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
   const [preferences, setPreferences] = useState<RecordingPreferences>({ maxSessionDurationHours: 8 });
   const snapshotRef = useRef(snapshot);
   const commandLock = useRef(false);
+  const startedAtMsRef = useRef<number | null>(null);
   const autoStopRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => { snapshotRef.current = snapshot; }, [snapshot]);
 
@@ -91,6 +92,7 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
           return;
         }
         await saveSessionRecord({ ...restored, status: restored.status, endedAtUtc: null, recordingUri: null });
+        startedAtMsRef.current = restored.startedAtUtc ? Date.parse(restored.startedAtUtc) : null;
         setSnapshot(restored);
         return;
       }
@@ -140,6 +142,7 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
       if (native.status !== 'recording' || native.sessionId !== preparing.sessionId) throw new Error(native.reason ?? 'Native recorder did not confirm an active session.');
       const recording = fromNativeSnapshot(native, preparing);
       await saveSessionRecord({ ...recording, status: 'recording', recordingUri: null });
+      startedAtMsRef.current = Date.parse(preparing.startedAtUtc!);
       setSnapshot({ ...recording, status: 'recording', error: null });
     } catch (cause) {
       try {
@@ -243,7 +246,7 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     clearAutoStop();
     if (snapshot.status !== 'recording' || !snapshot.startedAtUtc) return;
-    const elapsed = Math.max(0, Date.now() - Date.parse(snapshot.startedAtUtc));
+    const elapsed = Math.max(0, Date.now() - (startedAtMsRef.current ?? Date.parse(snapshot.startedAtUtc)));
     const remaining = Math.max(0, preferences.maxSessionDurationHours * 3600000 - elapsed);
     autoStopRef.current = setTimeout(() => { void stop().catch(() => undefined); }, remaining);
     return clearAutoStop;
