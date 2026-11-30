@@ -28,7 +28,7 @@ export interface RecordingPreferences {
   maxSessionDurationHours: number;
 }
 
-interface RecordingContextValue {
+export interface RecordingContextValue {
   snapshot: RecordingSnapshot;
   busy: boolean;
   start: () => Promise<void>;
