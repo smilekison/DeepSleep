@@ -27,6 +27,7 @@ describe('IndexRoute', () => {
   it('fails closed and shows consent when stored consent cannot be read', async () => {
     (hasCurrentRecordingConsent as jest.Mock).mockRejectedValue(new Error('Secure storage unavailable'));
     render(<IndexRoute />);
-    await waitFor(() => expect(Redirect).toHaveBeenCalledWith(expect.objectContaining({ href: '/consent' }), undefined));
+    await waitFor(() => expect(Redirect).toHaveBeenCalledWith(expect.objectContaining({ href: '/consent' })));
+
   });
 });
