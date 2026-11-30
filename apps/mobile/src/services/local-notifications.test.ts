@@ -31,7 +31,7 @@ describe('local notification reconciliation', () => {
   });
 
   it('replaces only DeepSleep reminders and schedules generic local content', async () => {
-    (Platform as { OS: string }).OS = 'android';
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'android' });
     (Notifications.getAllScheduledNotificationsAsync as jest.Mock).mockResolvedValue([
       { identifier: 'ours', content: { data: { deepsleepOwned: true } } },
       { identifier: 'other-app', content: { data: { deepsleepOwned: false } } },

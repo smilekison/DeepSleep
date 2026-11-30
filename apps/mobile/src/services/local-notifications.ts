@@ -57,11 +57,11 @@ export async function syncLocalNotifications(preferences: DeepSleepPreferences):
         title: 'A gentle sleep reminder',
         body: 'Your sleep session is ready when you are.',
         data: { [OWNED_MARKER]: true, kind: 'session-reminder' },
-        ...(Platform.OS === 'android' ? { channelId: CHANNEL_ID } : {}),
       },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DAILY,
         ...time,
+        ...(Platform.OS === 'android' ? { channelId: CHANNEL_ID } : {}),
       },
     });
   }
@@ -73,11 +73,11 @@ export async function syncLocalNotifications(preferences: DeepSleepPreferences):
         title: 'Your morning summary is ready',
         body: 'Open DeepSleep when you are ready to review your night.',
         data: { [OWNED_MARKER]: true, kind: 'morning-summary' },
-        ...(Platform.OS === 'android' ? { channelId: CHANNEL_ID } : {}),
       },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DAILY,
         ...time,
+        ...(Platform.OS === 'android' ? { channelId: CHANNEL_ID } : {}),
       },
     });
   }
