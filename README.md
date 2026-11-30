@@ -59,12 +59,15 @@ iOS build/signing requires macOS/Xcode or hosted macOS build infrastructure. Phy
 ## Quality checks
 
 ```bash
+npm install
 npm run typecheck
 npm run lint
 npm run format:check
 npm test
 npm run web:build
 ```
+
+CI runs web/domain checks and native project generation/build validation. Device soak and real microphone/background tests still require physical devices.
 
 ## Phase 1 scope
 
