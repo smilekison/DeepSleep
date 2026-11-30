@@ -97,7 +97,8 @@ describe('recording provider', () => {
 
   it('pauses and resumes only after rechecking consent and permission', async () => {
     const { result } = await mountRecordingHook();
-    await act(async () => { await result.current.start(); await result.current.pause(); });
+    await act(async () => { await result.current.start(); });
+    await act(async () => { await result.current.pause(); });
     expect(result.current.snapshot.status).toBe('paused');
     await act(async () => { await result.current.resume(); });
     expect(mockRecorder.record).toHaveBeenCalledTimes(2);
@@ -116,7 +117,8 @@ describe('recording provider', () => {
 
   it('stops and persists the recording URI on the device', async () => {
     const { result } = await mountRecordingHook();
-    await act(async () => { await result.current.start(); await result.current.stop(); });
+    await act(async () => { await result.current.start(); });
+    await act(async () => { await result.current.stop(); });
     expect(mockRecorder.stop).toHaveBeenCalledTimes(1);
     expect(result.current.snapshot.status).toBe('completed');
     expect(result.current.snapshot.recordingUri).toBe(mockRecorder.uri);
