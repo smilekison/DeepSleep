@@ -139,8 +139,14 @@ class DeepSleepAudioService : Service() {
       var used = 0
       try {
         while (running) {
+          val count = audio.read(readBuffer, 0, readBuffer.size, AudioRecord.READ_BLOCKING)
           if (paused) {
-            // Commit pending audio before the pause so a segment never spans a pause boundary.
+            // Stop the active read before joining the worker; commit data up to this boundary.
+            if (count > 0) {
+              val copy = minOf(count, chunk.size - used)
+              System.arraycopy(readBuffer, 0, chunk, used, copy)
+              used += copy
+            }
             if (used > 0) {
               writeEncryptedChunk(chunk, used)
               java.util.Arrays.fill(chunk, 0)
@@ -151,7 +157,6 @@ class DeepSleepAudioService : Service() {
             }
             continue
           }
-          val count = audio.read(readBuffer, 0, readBuffer.size, AudioRecord.READ_BLOCKING)
           if (count > 0) {
             var offset = 0
             while (offset < count) {
@@ -258,6 +263,7 @@ class DeepSleepAudioService : Service() {
     if (!running || paused) return
     paused = true
     try { recorder?.stop() } catch (_: Throwable) { }
+    synchronized(workerMonitor) { workerMonitor.notifyAll() }
     worker?.join(5_000)
     if (worker?.isAlive != true || writeFailure != null) {
       running = false
@@ -271,11 +277,11 @@ class DeepSleepAudioService : Service() {
     if (!running || !paused) return
     try {
       val audio = recorder ?: throw IllegalStateException("The microphone recorder is unavailable.")
-      audio.startRecording()
       synchronized(workerMonitor) {
         paused = false
         workerMonitor.notifyAll()
       }
+      audio.startRecording()
       persist("recording", null)
     } catch (error: Throwable) {
       running = false
