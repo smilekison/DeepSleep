@@ -95,6 +95,7 @@ describe('recording provider', () => {
     expect(mockRecorder.record).not.toHaveBeenCalled();
   });
 
+  // Keep lifecycle transitions in separate acts so the provider re-renders between commands.
   it('pauses and resumes only after rechecking consent and permission', async () => {
     const { result } = await mountRecordingHook();
     await act(async () => { await result.current.start(); });
