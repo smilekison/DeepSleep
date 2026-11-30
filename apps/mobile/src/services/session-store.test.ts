@@ -38,7 +38,7 @@ describe('local session metadata repository', () => {
   });
 
   it('deletes the local file before deleting its session metadata', async () => {
-    const getFirstAsync = jest.fn(async (sql: string, id?: string) => sql.includes('recording_uri') && id ? ({ recordingUri: 'file:///app/deepsleep/night.m4a' }) : null);
+    const getFirstAsync = jest.fn(async (sql: string, id?: string) => sql.includes('FROM sleep_sessions') && id ? ({ recordingUri: 'file:///app/deepsleep/night.m4a' }) : null);
     const runAsync = jest.fn(async (_sql: string, ..._params: (string | number | null)[]) => ({ changes: 1 }));
     (SQLite.openDatabaseAsync as jest.MockedFunction<any>).mockResolvedValue({
       execAsync: jest.fn(async () => undefined),
