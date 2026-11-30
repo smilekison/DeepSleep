@@ -145,7 +145,13 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
       recorder.record();
 
       const recording = { ...preparing, status: 'recording' as const };
-      await saveSessionRecord(recording);
+      try {
+        await saveSessionRecord(recording);
+      } catch (persistenceError) {
+        // Do not leave the microphone running when the final state cannot be stored.
+        await recorder.stop();
+        throw persistenceError;
+      }
       setSnapshot(recording);
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : 'Unable to start audio recording.';
