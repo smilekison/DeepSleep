@@ -11,9 +11,13 @@ import {
   saveSessionRecord,
 } from './session-store';
 import { deleteRecordingFile } from './recording-files';
+import { nativeCapture } from '@/platform/audio/native-capture';
 
 jest.mock('./recording-files', () => ({
   deleteRecordingFile: jest.fn(async () => true),
+}));
+jest.mock('@/platform/audio/native-capture', () => ({
+  nativeCapture: { deleteSession: jest.fn(async () => undefined) },
 }));
 
 // session-store caches the opened database promise for the lifetime of the app.
@@ -81,6 +85,35 @@ describe('local session metadata repository', () => {
     await expect(deleteSessionAndAudio('sleep-1')).resolves.toEqual({ deleted: true, fileDeleted: true });
     expect(deleteRecordingFile).toHaveBeenCalledWith('file:///app/deepsleep/night.m4a');
     expect(runAsync).toHaveBeenCalledWith('DELETE FROM sleep_sessions WHERE id = ?', 'sleep-1');
+  });
+
+  it('deletes encrypted native chunks before deleting SQLite metadata', async () => {
+    const getFirstAsync = jest.fn(async (sql: string, id?: string) =>
+      sql.includes('SELECT recording_uri') && id ? { recordingUri: null } : null,
+    );
+    const runAsync = jest.fn(async (_sql: string, ..._params: (string | number | null)[]) => ({ changes: 1 }));
+    const db = await getCachedDatabaseMock();
+    db.runAsync = runAsync;
+    db.getFirstAsync = getFirstAsync;
+    (nativeCapture.deleteSession as jest.Mock).mockClear();
+
+    await expect(deleteSessionAndAudio('sleep-native')).resolves.toEqual({ deleted: true, fileDeleted: true });
+    expect(nativeCapture.deleteSession).toHaveBeenCalledWith('sleep-native');
+    expect(runAsync).toHaveBeenCalledWith('DELETE FROM sleep_sessions WHERE id = ?', 'sleep-native');
+  });
+
+  it('retains the SQLite record if encrypted native chunk deletion fails', async () => {
+    const getFirstAsync = jest.fn(async (sql: string, id?: string) =>
+      sql.includes('SELECT recording_uri') && id ? { recordingUri: null } : null,
+    );
+    const runAsync = jest.fn(async (_sql: string, ..._params: (string | number | null)[]) => ({ changes: 1 }));
+    const db = await getCachedDatabaseMock();
+    db.runAsync = runAsync;
+    db.getFirstAsync = getFirstAsync;
+    (nativeCapture.deleteSession as jest.Mock).mockRejectedValueOnce(new Error('Native deletion failed'));
+
+    await expect(deleteSessionAndAudio('sleep-native-failed')).resolves.toEqual({ deleted: false, fileDeleted: false });
+    expect(runAsync).not.toHaveBeenCalledWith('DELETE FROM sleep_sessions WHERE id = ?', 'sleep-native-failed');
   });
 
   it('keeps session metadata when file deletion fails', async () => {
