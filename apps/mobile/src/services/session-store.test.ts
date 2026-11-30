@@ -38,13 +38,13 @@ describe('local session metadata repository', () => {
   });
 
   it('deletes the local file before deleting its session metadata', async () => {
-    const getFirstAsync = jest.fn(async (_sql: string, id?: string) => id ? ({ recordingUri: 'file:///app/deepsleep/night.m4a' }) : null);
+    const getFirstAsync = jest.fn(async (sql: string, id?: string) => sql.includes('recording_uri') && id ? ({ recordingUri: 'file:///app/deepsleep/night.m4a' }) : null);
     const runAsync = jest.fn(async (_sql: string, ..._params: (string | number | null)[]) => ({ changes: 1 }));
     (SQLite.openDatabaseAsync as jest.MockedFunction<any>).mockResolvedValue({
       execAsync: jest.fn(async () => undefined),
       runAsync,
       getFirstAsync,
-      getAllAsync: jest.fn(async <T>(_sql: string, ..._params: (string | number | null)[]): Promise<T[]> => []),
+      getAllAsync: jest.fn(async <T>(): Promise<T[]> => []),
     });
     await expect(deleteSessionAndAudio('sleep-1')).resolves.toEqual({ deleted: true, fileDeleted: true });
     expect(deleteRecordingFile).toHaveBeenCalledWith('file:///app/deepsleep/night.m4a');
@@ -58,7 +58,7 @@ describe('local session metadata repository', () => {
       execAsync: jest.fn(async () => undefined),
       runAsync,
       getFirstAsync,
-      getAllAsync: jest.fn(async <T>(_sql: string, ..._params: (string | number | null)[]): Promise<T[]> => []),
+      getAllAsync: jest.fn(async <T>(): Promise<T[]> => []),
     });
     (deleteRecordingFile as jest.MockedFunction<any>).mockResolvedValue(false);
     await expect(deleteSessionAndAudio('sleep-2')).resolves.toEqual({ deleted: false, fileDeleted: false });
@@ -82,7 +82,7 @@ describe('local session metadata repository', () => {
       execAsync: jest.fn(async () => undefined),
       runAsync: jest.fn(async (_sql: string, ..._params: (string | number | null)[]) => ({ changes: 1 })),
       getFirstAsync: jest.fn(async <T>(_sql: string, ..._params: (string | number | null)[]): Promise<T | null> => null),
-      getAllAsync: jest.fn(async <T>(_sql: string, ..._params: (string | number | null)[]): Promise<T[]> => segments as T[]),
+      getAllAsync: jest.fn(async <T>(): Promise<T[]> => segments as T[]),
     });
     await expect(listCaptureSegments('sleep-1')).resolves.toEqual(segments);
   });
@@ -107,7 +107,7 @@ describe('local session metadata repository', () => {
       execAsync: jest.fn(async () => undefined),
       runAsync: jest.fn(async (_sql: string, ..._params: (string | number | null)[]) => ({ changes: 1 })),
       getFirstAsync: jest.fn(async <T>(_sql: string, ..._params: (string | number | null)[]): Promise<T | null> => null),
-      getAllAsync: jest.fn(async <T>(_sql: string, ..._params: (string | number | null)[]): Promise<T[]> => ([
+      getAllAsync: jest.fn(async <T>(): Promise<T[]> => ([
         { id: 'a', sessionId: 'sleep-3', startedAtUtc: '2026-11-30T20:00:00.000Z', endedAtUtc: '2026-11-30T20:30:00.000Z', capturedSeconds: 1800, status: 'paused', gapBeforeSeconds: 0, recordingUri: null },
         { id: 'b', sessionId: 'sleep-3', startedAtUtc: '2026-11-30T20:45:00.000Z', endedAtUtc: '2026-11-30T21:00:00.000Z', capturedSeconds: 900, status: 'completed', gapBeforeSeconds: 900, recordingUri: null },
       ] as unknown as T[])),
