@@ -3,7 +3,7 @@ import { AudioModule, setAudioModeAsync, useAudioRecorder, useAudioRecorderState
 import { RecordingProvider, useRecordingSession } from './recording-provider';
 import { hasCurrentRecordingConsent } from '@/services/recording-consent';
 
-const recorder = {
+const mockRecorder = {
   prepareToRecordAsync: jest.fn(),
   record: jest.fn(),
   pause: jest.fn(),
@@ -30,23 +30,23 @@ const wrapper = ({ children }: { children: React.ReactNode }) => <RecordingProvi
 describe('recording provider', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    (useAudioRecorder as jest.Mock).mockReturnValue(recorder);
+    (useAudioRecorder as jest.Mock).mockReturnValue(mockRecorder);
     (useAudioRecorderState as jest.Mock).mockReturnValue({ durationMillis: 0, isRecording: false });
     (hasCurrentRecordingConsent as jest.Mock).mockResolvedValue(true);
     (AudioModule.getRecordingPermissionsAsync as jest.Mock).mockResolvedValue({ granted: true });
     (AudioModule.requestRecordingPermissionsAsync as jest.Mock).mockResolvedValue({ granted: true });
-    (recorder.prepareToRecordAsync as jest.Mock).mockResolvedValue(undefined);
-    (recorder.record as jest.Mock).mockReturnValue(undefined);
-    (recorder.pause as jest.Mock).mockReturnValue(undefined);
-    (recorder.stop as jest.Mock).mockResolvedValue(undefined);
+    (mockRecorder.prepareToRecordAsync as jest.Mock).mockResolvedValue(undefined);
+    (mockRecorder.record as jest.Mock).mockReturnValue(undefined);
+    (mockRecorder.pause as jest.Mock).mockReturnValue(undefined);
+    (mockRecorder.stop as jest.Mock).mockResolvedValue(undefined);
   });
 
   it('starts a real recorder only after consent and microphone permission', async () => {
     const { result } = renderHook(() => useRecordingSession(), { wrapper });
     await act(async () => { await result.current.start(); });
     expect(setAudioModeAsync).toHaveBeenCalledWith(expect.objectContaining({ allowsBackgroundRecording: true }));
-    expect(recorder.prepareToRecordAsync).toHaveBeenCalled();
-    expect(recorder.record).toHaveBeenCalledTimes(1);
+    expect(mockRecorder.prepareToRecordAsync).toHaveBeenCalled();
+    expect(mockRecorder.record).toHaveBeenCalledTimes(1);
     expect(result.current.snapshot.status).toBe('recording');
     expect(result.current.snapshot.sessionId).toMatch(/^sleep-/);
   });
@@ -57,7 +57,7 @@ describe('recording provider', () => {
     await act(async () => {
       await expect(result.current.start()).rejects.toThrow('Recording consent is required.');
     });
-    expect(recorder.record).not.toHaveBeenCalled();
+    expect(mockRecorder.record).not.toHaveBeenCalled();
   });
 
   it('does not record when microphone permission is denied', async () => {
@@ -67,7 +67,7 @@ describe('recording provider', () => {
     await act(async () => {
       await expect(result.current.start()).rejects.toThrow('Microphone permission is required');
     });
-    expect(recorder.record).not.toHaveBeenCalled();
+    expect(mockRecorder.record).not.toHaveBeenCalled();
   });
 
   it('pauses and resumes only after rechecking consent and permission', async () => {
@@ -75,7 +75,7 @@ describe('recording provider', () => {
     await act(async () => { await result.current.start(); await result.current.pause(); });
     expect(result.current.snapshot.status).toBe('paused');
     await act(async () => { await result.current.resume(); });
-    expect(recorder.record).toHaveBeenCalledTimes(2);
+    expect(mockRecorder.record).toHaveBeenCalledTimes(2);
     expect(result.current.snapshot.status).toBe('recording');
   });
 
@@ -92,8 +92,8 @@ describe('recording provider', () => {
   it('stops the recorder and exposes its locally saved file URI', async () => {
     const { result } = renderHook(() => useRecordingSession(), { wrapper });
     await act(async () => { await result.current.start(); await result.current.stop(); });
-    expect(recorder.stop).toHaveBeenCalledTimes(1);
+    expect(mockRecorder.stop).toHaveBeenCalledTimes(1);
     expect(result.current.snapshot.status).toBe('completed');
-    expect(result.current.snapshot.recordingUri).toBe(recorder.uri);
+    expect(result.current.snapshot.recordingUri).toBe(mockRecorder.uri);
   });
 });
