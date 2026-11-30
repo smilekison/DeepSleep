@@ -1,6 +1,6 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import * as SQLite from 'expo-sqlite';
-import { deleteSessionAndAudio, deleteSessionRecord, listRecentSessions, loadLatestSession, saveSessionRecord } from './session-store';
+import { deleteSessionAndAudio, listRecentSessions, loadLatestSession, saveSessionRecord } from './session-store';
 import { deleteRecordingFile } from './recording-files';
 
 jest.mock('./recording-files', () => ({ deleteRecordingFile: jest.fn(async () => true) }));
