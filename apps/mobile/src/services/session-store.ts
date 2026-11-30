@@ -66,6 +66,12 @@ export async function saveSessionRecord(snapshot: SessionSnapshot): Promise<void
   );
 }
 
+export async function deleteSessionRecord(sessionId: string): Promise<boolean> {
+  const db = await database();
+  const result = await db.runAsync('DELETE FROM sleep_sessions WHERE id = ?', sessionId);
+  return result.changes > 0;
+}
+
 export async function loadLatestSession(): Promise<StoredSession | null> {
   const db = await database();
   return db.getFirstAsync<StoredSession>(

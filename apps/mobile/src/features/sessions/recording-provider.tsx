@@ -126,15 +126,24 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
       });
       const startedAtUtc = new Date().toISOString();
       const sessionId = `sleep-${Date.now()}`;
-      recorder.record();
       const nextSnapshot: RecordingSnapshot = {
         status: 'recording', sessionId, startedAtUtc, endedAtUtc: null,
         durationSeconds: 0, recordingUri: null, error: null,
       };
+      // Persist the session intent before opening the microphone; a failed
+      // database write must never leave an untracked recording running.
+      await saveSessionRecord({ ...nextSnapshot, status: 'preparing' });
+      recorder.record();
       await saveSessionRecord(nextSnapshot);
       setSnapshot(nextSnapshot);
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : 'Unable to start audio recording.';
+      try {
+        if (recorderState.isRecording) await recorder.stop();
+      } catch {
+        // Preserve the initiating failure; a native stop failure remains visible
+        // through the failed session state and must not trigger a second start.
+      }
       setSnapshot((current) => ({ ...current, status: 'failed', error: message }));
       throw cause;
     } finally {
@@ -147,14 +156,16 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
     setBusy(true);
     try {
       recorder.pause();
-      setSnapshot((current) => ({ ...current, status: 'paused' }));
+      const paused = { ...snapshot, status: 'paused' as const };
+      await saveSessionRecord(paused);
+      setSnapshot(paused);
     } catch (cause) {
       setSnapshot((current) => ({ ...current, error: cause instanceof Error ? cause.message : 'Unable to pause recording.' }));
       throw cause;
     } finally {
       setBusy(false);
     }
-  }, [busy, recorder, snapshot.status]);
+  }, [busy, recorder, snapshot]);
 
   const resume = useCallback(async () => {
     if (busy || snapshot.status !== 'paused') return;
@@ -164,14 +175,16 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
       const permission = await AudioModule.getRecordingPermissionsAsync();
       if (!permission.granted) throw new Error('Microphone permission is no longer available. Re-enable it before resuming.');
       recorder.record();
-      setSnapshot((current) => ({ ...current, status: 'recording', error: null }));
+      const resumed = { ...snapshot, status: 'recording' as const, error: null };
+      await saveSessionRecord(resumed);
+      setSnapshot(resumed);
     } catch (cause) {
       setSnapshot((current) => ({ ...current, status: 'interrupted', error: cause instanceof Error ? cause.message : 'Unable to resume recording.' }));
       throw cause;
     } finally {
       setBusy(false);
     }
-  }, [busy, recorder, snapshot.status]);
+  }, [busy, recorder, snapshot]);
 
   const stop = useCallback(async () => {
     if (busy || !['recording', 'paused', 'interrupted'].includes(snapshot.status)) return;
