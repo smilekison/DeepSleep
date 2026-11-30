@@ -42,7 +42,6 @@ export type SessionCommand =
   | { readonly type: 'INTERRUPT'; readonly reason: InterruptionReason }
   | { readonly type: 'RECOVER'; readonly atUtc: string }
   | { readonly type: 'STOP' }
-  | { readonly type: 'FINALISE' }
   | { readonly type: 'COMPLETE'; readonly atUtc: string }
   | { readonly type: 'FAIL'; readonly reason: string }
   | { readonly type: 'DELETE' };
