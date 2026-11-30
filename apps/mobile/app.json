@@ -1,0 +1,44 @@
+{
+  "expo": {
+    "name": "DeepSleep",
+    "slug": "deepsleep",
+    "scheme": "deepsleep",
+    "version": "0.2.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "experiments": { "typedRoutes": true },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "DeepSleep uses your microphone only during a sleep tracking session to identify possible overnight sounds.",
+          "enableBackgroundRecording": true
+        }
+      ],
+      [
+        "expo-secure-store",
+        {
+          "configureAndroidBackup": true,
+          "faceIDPermission": "Allow DeepSleep to protect your privacy settings."
+        }
+      ],
+      "expo-sqlite"
+    ],
+    "ios": {
+      "supportsTablet": false,
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "DeepSleep uses the microphone during a session to analyse overnight sounds."
+      }
+    },
+    "android": {
+      "permissions": [
+        "RECORD_AUDIO",
+        "FOREGROUND_SERVICE",
+        "FOREGROUND_SERVICE_MICROPHONE"
+      ],
+      "blockedPermissions": ["android.permission.READ_MEDIA_AUDIO"]
+    }
+  }
+}
