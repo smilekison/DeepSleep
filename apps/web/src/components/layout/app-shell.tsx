@@ -20,7 +20,6 @@ const navigation = [
 export function AppShell({ children }: Readonly<{ children: React.ReactNode }>) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
-
   const sidebar = (
     <div className="flex h-full flex-col">
       <Link href="/overview" className="flex items-center gap-3 px-6 py-7" onClick={() => setMobileOpen(false)}>
@@ -41,14 +40,12 @@ export function AppShell({ children }: Readonly<{ children: React.ReactNode }>) 
         <div className="rounded-2xl bg-[#f3f6f4] p-4">
           <div className="flex items-center gap-2 text-sm font-semibold"><AudioLines size={16} /> Phase 1 MVP</div>
           <p className="mt-2 text-xs leading-5 text-[#75837d]">Reliable overnight capture. Honest insights. Privacy first.</p>
-          <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[#e1e9e4]"><div className="h-full w-[12%] rounded-full bg-[#39785f]" /></div>
           <p className="mt-2 text-[10px] text-[#87948e]">Engineering workspace preview</p>
         </div>
         <p className="px-2 pt-4 text-[10px] text-[#9aa59f]">DEEPSLEEP · DEVELOPMENT</p>
       </div>
     </div>
   );
-
   return (
     <div className="min-h-screen lg:flex">
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[260px] border-r border-[var(--line)] bg-white lg:block">{sidebar}</aside>
