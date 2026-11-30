@@ -60,6 +60,7 @@ export default function SessionScreen() {
           </View>
         ) : null}
         <Link href="/report" style={styles.link}>View session report</Link>
+        <Link href="/history" style={styles.link}>View 7-day session history</Link>
         <Link href="/settings" style={styles.link}>Privacy and settings</Link>
       </ScrollView>
     </SafeAreaView>

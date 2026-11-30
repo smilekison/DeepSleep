@@ -14,6 +14,7 @@ export default function RootLayout() {
         <Stack.Screen name="consent" />
         <Stack.Screen name="session" />
         <Stack.Screen name="report" />
+        <Stack.Screen name="history" />
         <Stack.Screen name="settings" />
       </Stack>
     </RecordingProvider>

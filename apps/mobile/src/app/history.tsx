@@ -1,0 +1,80 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useFocusEffect } from 'expo-router';
+import { ActivityIndicator, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { listRecentSessions, type StoredSession } from '@/services/session-store';
+import { useAppTheme } from '@/theme/use-app-theme';
+
+function duration(seconds: number): string {
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const remainder = seconds % 60;
+  return [hours, minutes, remainder].map((part) => String(part).padStart(2, '0')).join(':');
+}
+
+export default function HistoryScreen() {
+  const { colors } = useAppTheme();
+  const [sessions, setSessions] = useState<StoredSession[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      setSessions(await listRecentSessions(7));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Your local session history could not be loaded.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { void refresh(); }, [refresh]);
+  useFocusEffect(useCallback(() => { void refresh(); }, [refresh]));
+
+  return (
+    <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}>
+      <ScrollView contentContainerStyle={styles.content}>
+        <Text style={[styles.eyebrow, { color: colors.accent }]}>YOUR LOCAL DATA</Text>
+        <Text style={[styles.title, { color: colors.text }]}>Last seven days</Text>
+        <Text style={[styles.body, { color: colors.muted }]}>Saved recording sessions on this device. Recording duration is not a measure of sleep duration. No audio is uploaded.</Text>
+        {loading ? <ActivityIndicator color={colors.accent} style={styles.loading} /> : null}
+        {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
+        {!loading && !error && sessions.length === 0 ? (
+          <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <Text style={[styles.cardTitle, { color: colors.text }]}>No saved sessions yet</Text>
+            <Text style={[styles.body, { color: colors.muted }]}>Your completed and interrupted sessions will appear here after a recording has been saved.</Text>
+          </View>
+        ) : null}
+        {sessions.map((item) => (
+          <View key={item.id} style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <Text style={[styles.cardTitle, { color: colors.text }]}>{item.startedAtUtc ? new Date(item.startedAtUtc).toLocaleString() : 'Session date unavailable'}</Text>
+            <View style={styles.row}>
+              <Text style={[styles.meta, { color: colors.muted }]}>{duration(item.durationSeconds)}</Text>
+              <Text style={[styles.status, { color: colors.accent }]}>{item.status.toUpperCase()}</Text>
+            </View>
+            {item.endedAtUtc ? <Text style={[styles.meta, { color: colors.subtle }]}>Ended {new Date(item.endedAtUtc).toLocaleTimeString()}</Text> : null}
+          </View>
+        ))}
+        <Link href="/session" style={styles.link}>Back to sleep recording</Link>
+        <Link href="/settings" style={styles.link}>Privacy and retention settings</Link>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1 },
+  content: { padding: 24, paddingTop: 48 },
+  eyebrow: { fontSize: 11, fontWeight: '700', letterSpacing: 2 },
+  title: { fontSize: 31, fontWeight: '700', marginTop: 14 },
+  body: { fontSize: 14, lineHeight: 22, marginTop: 10 },
+  loading: { marginTop: 30 },
+  card: { borderWidth: 1, borderRadius: 18, padding: 18, marginTop: 16 },
+  cardTitle: { fontSize: 15, fontWeight: '700' },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12 },
+  meta: { fontSize: 13, marginTop: 8 },
+  status: { fontSize: 11, fontWeight: '700', letterSpacing: 1 },
+  error: { color: '#A13E32', marginTop: 18 },
+  link: { fontSize: 14, fontWeight: '700', marginTop: 20, color: '#245A48' },
+});
