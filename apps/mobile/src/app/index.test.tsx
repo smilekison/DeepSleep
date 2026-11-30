@@ -28,6 +28,5 @@ describe('IndexRoute', () => {
     (hasCurrentRecordingConsent as jest.Mock).mockRejectedValue(new Error('Secure storage unavailable'));
     render(<IndexRoute />);
     await waitFor(() => expect(Redirect).toHaveBeenCalledWith(expect.objectContaining({ href: '/consent' }), undefined));
-
   });
 });
