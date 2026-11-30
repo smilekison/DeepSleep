@@ -235,6 +235,13 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => clearAutoStop, [clearAutoStop]);
 
+  const withdrawConsent = useCallback(async () => {
+    clearAutoStop();
+    // Persist consent withdrawal before finalising the current capture.
+    await withdrawRecordingConsent(new Date().toISOString());
+    if (['recording', 'paused', 'interrupted'].includes(snapshot.status)) await stop();
+  }, [snapshot.status, stop, clearAutoStop]);
+
   const value = useMemo<RecordingContextValue>(() => ({
     snapshot: {
       ...snapshot,
