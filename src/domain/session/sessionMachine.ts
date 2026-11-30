@@ -44,8 +44,6 @@ export function transitionSession(
       return 'interrupted';
     case 'STOP':
       return 'finalising';
-    case 'FINALISE':
-      return 'finalising';
     case 'COMPLETE':
       return 'completed';
     case 'FAIL':
