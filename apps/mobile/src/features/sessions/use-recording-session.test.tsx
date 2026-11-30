@@ -36,7 +36,7 @@ jest.mock('@/services/recording-consent', () => ({
 const wrapper = ({ children }: { children: React.ReactNode }) => <RecordingProvider>{children}</RecordingProvider>;
 
 async function mountRecordingHook() {
-  let mounted: Awaited<ReturnType<typeof renderHook>> | undefined;
+  let mounted: Awaited<ReturnType<typeof renderHook<typeof useRecordingSession>>> | undefined;
   await act(async () => {
     mounted = await renderHook(() => useRecordingSession(), { wrapper });
   });
