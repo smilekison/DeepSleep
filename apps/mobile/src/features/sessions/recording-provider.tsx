@@ -94,14 +94,141 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
     return () => { active = false; };
   }, []);
 
+
   const clearAutoStop = useCallback(() => {
     if (autoStopRef.current) clearTimeout(autoStopRef.current);
     autoStopRef.current = null;
   }, []);
 
+  const updateRecordingPreferences = useCallback((next: RecordingPreferences) => {
+    const safeHours = Number.isFinite(next.maxSessionDurationHours)
+      ? Math.min(12, Math.max(1, Math.floor(next.maxSessionDurationHours)))
+      : 8;
+    setPreferences({ maxSessionDurationHours: safeHours });
+  }, []);
+
+  const start = useCallback(async () => {
+    if (busy || ['preparing', 'recording', 'paused', 'finalising'].includes(snapshot.status)) return;
+    setBusy(true);
+    setSnapshot((current) => ({ ...current, status: 'preparing', error: null, recordingUri: null }));
+    try {
+      if (!(await hasCurrentRecordingConsent())) {
+        throw new Error('Recording consent is required. Review the recording disclosure before starting.');
+      }
+      const permission = await AudioModule.getRecordingPermissionsAsync();
+      const granted = permission.granted ? permission : await AudioModule.requestRecordingPermissionsAsync();
+      if (!granted.granted) throw new Error('Microphone permission is required to record a sleep session.');
+      await setAudioModeAsync({
+        playsInSilentMode: true,
+        allowsRecording: true,
+        allowsBackgroundRecording: true,
+        interruptionMode: 'doNotMix',
+      });
+      await recorder.prepareToRecordAsync({
+        ...RecordingPresets.HIGH_QUALITY,
+        directory: 'document',
+        isMeteringEnabled: true,
+      });
+      const startedAtUtc = new Date().toISOString();
+      const sessionId = `sleep-${Date.now()}`;
+      const nextSnapshot: RecordingSnapshot = {
+        status: 'recording', sessionId, startedAtUtc, endedAtUtc: null,
+        durationSeconds: 0, recordingUri: null, error: null,
+      };
+      await saveSessionRecord({ ...nextSnapshot, status: 'preparing' });
+      recorder.record();
+      await saveSessionRecord(nextSnapshot);
+      setSnapshot(nextSnapshot);
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : 'Unable to start audio recording.';
+      try {
+        if (recorderState.isRecording) await recorder.stop();
+      } catch {
+        // Keep the initial failure as the actionable error for the user.
+      }
+      setSnapshot((current) => ({ ...current, status: 'failed', error: message }));
+      throw cause;
+    } finally {
+      setBusy(false);
+    }
+  }, [busy, recorder, recorderState.isRecording, snapshot.status]);
+
+  const pause = useCallback(async () => {
+    if (busy || snapshot.status !== 'recording') return;
+    setBusy(true);
+    try {
+      const paused = { ...snapshot, status: 'paused' as const };
+      await saveSessionRecord(paused);
+      recorder.pause();
+      setSnapshot(paused);
+    } catch (cause) {
+      setSnapshot((current) => ({ ...current, error: cause instanceof Error ? cause.message : 'Unable to pause recording.' }));
+      throw cause;
+    } finally {
+      setBusy(false);
+    }
+  }, [busy, recorder, snapshot]);
+
+  const resume = useCallback(async () => {
+    if (busy || snapshot.status !== 'paused') return;
+    setBusy(true);
+    try {
+      if (!(await hasCurrentRecordingConsent())) throw new Error('Recording consent has been withdrawn.');
+      const permission = await AudioModule.getRecordingPermissionsAsync();
+      if (!permission.granted) throw new Error('Microphone permission is no longer available. Re-enable it before resuming.');
+      const resumed = { ...snapshot, status: 'recording' as const, error: null };
+      await saveSessionRecord(resumed);
+      recorder.record();
+      setSnapshot(resumed);
+    } catch (cause) {
+      setSnapshot((current) => ({ ...current, status: 'interrupted', error: cause instanceof Error ? cause.message : 'Unable to resume recording.' }));
+      throw cause;
+    } finally {
+      setBusy(false);
+    }
+  }, [busy, recorder, snapshot]);
+
+  const stop = useCallback(async () => {
+    if (busy || !['recording', 'paused', 'interrupted'].includes(snapshot.status)) return;
+    setBusy(true);
+    setSnapshot((current) => ({ ...current, status: 'finalising' }));
+    try {
+      clearAutoStop();
+      await recorder.stop();
+      const endedAtUtc = new Date().toISOString();
+      const completed: RecordingSnapshot = {
+        ...snapshot,
+        status: 'completed',
+        endedAtUtc,
+        durationSeconds: Math.max(snapshot.durationSeconds, Math.round(recorderState.durationMillis / 1000)),
+        recordingUri: recorder.uri ?? null,
+        error: null,
+      };
+      await saveSessionRecord(completed);
+      setSnapshot(completed);
+    } catch (cause) {
+      setSnapshot((current) => ({ ...current, status: 'failed', error: cause instanceof Error ? cause.message : 'Unable to finalise the recording.' }));
+      throw cause;
+    } finally {
+      setBusy(false);
+    }
+  }, [busy, recorder, recorderState.durationMillis, snapshot, clearAutoStop]);
+
+  // Enforce the configured cap while the foreground app is alive. Native
+  // background-safe enforcement remains a release gate and is not implied here.
+  useEffect(() => {
+    clearAutoStop();
+    if (snapshot.status !== 'recording' || !snapshot.startedAtUtc) return;
+    const elapsed = Math.max(0, Date.now() - Date.parse(snapshot.startedAtUtc));
+    const remaining = Math.max(0, preferences.maxSessionDurationHours * 60 * 60 * 1000 - elapsed);
+    autoStopRef.current = setTimeout(() => { void stop(); }, remaining);
+    return clearAutoStop;
+  }, [snapshot.status, snapshot.startedAtUtc, preferences.maxSessionDurationHours, stop, clearAutoStop]);
+
+  useEffect(() => clearAutoStop, [clearAutoStop]);
+
   const withdrawConsent = useCallback(async () => {
     clearAutoStop();
-    // Persist consent withdrawal before finalising the current capture.
     await withdrawRecordingConsent(new Date().toISOString());
     if (['recording', 'paused', 'interrupted'].includes(snapshot.status)) await stop();
   }, [snapshot.status, stop, clearAutoStop]);
