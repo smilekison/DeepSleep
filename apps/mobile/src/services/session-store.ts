@@ -1,8 +1,10 @@
 import * as SQLite from 'expo-sqlite';
 
+export type SessionStatus = 'idle' | 'preparing' | 'recording' | 'paused' | 'interrupted' | 'finalising' | 'completed' | 'failed';
+
 export interface StoredSession {
   id: string;
-  status: 'idle' | 'preparing' | 'recording' | 'paused' | 'interrupted' | 'finalising' | 'completed' | 'failed';
+  status: SessionStatus;
   startedAtUtc: string | null;
   endedAtUtc: string | null;
   durationSeconds: number;
@@ -80,6 +82,34 @@ export async function loadLatestSession(): Promise<StoredSession | null> {
       recording_uri AS recordingUri, updated_at_utc AS updatedAtUtc
      FROM sleep_sessions ORDER BY updated_at_utc DESC LIMIT 1`,
   );
+}
+
+export interface SessionDeletionResult {
+  deleted: boolean;
+  fileDeleted: boolean;
+}
+
+/**
+ * Removes a session record and its app-private recording file.
+ * If file deletion fails, the database row is retained so cleanup can be retried.
+ */
+export async function deleteSessionAndAudio(sessionId: string): Promise<SessionDeletionResult> {
+  const db = await database();
+  const session = await db.getFirstAsync<Pick<StoredSession, 'recordingUri'>>(
+    'SELECT recording_uri AS recordingUri FROM sleep_sessions WHERE id = ?',
+    sessionId,
+  );
+  if (!session) return { deleted: false, fileDeleted: false };
+
+  let fileDeleted = true;
+  if (session.recordingUri) {
+    const { deleteRecordingFile } = await import('./recording-files');
+    fileDeleted = await deleteRecordingFile(session.recordingUri);
+  }
+  if (!fileDeleted) return { deleted: false, fileDeleted: false };
+
+  const result = await db.runAsync('DELETE FROM sleep_sessions WHERE id = ?', sessionId);
+  return { deleted: result.changes > 0, fileDeleted };
 }
 
 export async function listRecentSessions(days = 7): Promise<StoredSession[]> {
