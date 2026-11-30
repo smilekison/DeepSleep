@@ -78,7 +78,8 @@ export async function loadLatestSession(): Promise<StoredSession | null> {
 
 export async function listRecentSessions(days = 7): Promise<StoredSession[]> {
   const db = await database();
-  const safeDays = Math.max(1, Math.min(30, Math.floor(days)));
+  const requestedDays = Number.isFinite(days) ? Math.floor(days) : 7;
+  const safeDays = Math.max(1, Math.min(30, requestedDays));
   return db.getAllAsync<StoredSession>(
     `SELECT id, status, started_at_utc AS startedAtUtc,
       ended_at_utc AS endedAtUtc, duration_seconds AS durationSeconds,
