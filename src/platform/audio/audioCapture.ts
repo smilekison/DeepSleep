@@ -14,7 +14,7 @@ export interface CaptureSnapshot {
 
 export interface AudioCapture {
   getSnapshot(): Promise<CaptureSnapshot>;
-  start(sessionId: string): Promise<void>;
+  start(sessionId: string, consent: import('../../domain/privacy/consent').RecordingConsent): Promise<void>;
   pause(): Promise<void>;
   resume(): Promise<void>;
   stop(): Promise<void>;
