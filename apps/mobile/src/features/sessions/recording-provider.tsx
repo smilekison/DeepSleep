@@ -103,7 +103,7 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const start = useCallback(async () => {
-    if (busy || snapshot.status === 'recording' || snapshot.status === 'paused') return;
+    if (busy || ['preparing', 'recording', 'paused', 'finalising'].includes(snapshot.status)) return;
     setBusy(true);
     setSnapshot((current) => ({ ...current, status: 'preparing', error: null, recordingUri: null }));
     try {
@@ -149,15 +149,15 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
     } finally {
       setBusy(false);
     }
-  }, [busy, recorder, snapshot.status]);
+  }, [busy, recorder, recorderState.isRecording, snapshot.status]);
 
   const pause = useCallback(async () => {
     if (busy || snapshot.status !== 'recording') return;
     setBusy(true);
     try {
-      recorder.pause();
       const paused = { ...snapshot, status: 'paused' as const };
       await saveSessionRecord(paused);
+      recorder.pause();
       setSnapshot(paused);
     } catch (cause) {
       setSnapshot((current) => ({ ...current, error: cause instanceof Error ? cause.message : 'Unable to pause recording.' }));
@@ -174,9 +174,9 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
       if (!(await hasCurrentRecordingConsent())) throw new Error('Recording consent has been withdrawn.');
       const permission = await AudioModule.getRecordingPermissionsAsync();
       if (!permission.granted) throw new Error('Microphone permission is no longer available. Re-enable it before resuming.');
-      recorder.record();
       const resumed = { ...snapshot, status: 'recording' as const, error: null };
       await saveSessionRecord(resumed);
+      recorder.record();
       setSnapshot(resumed);
     } catch (cause) {
       setSnapshot((current) => ({ ...current, status: 'interrupted', error: cause instanceof Error ? cause.message : 'Unable to resume recording.' }));
