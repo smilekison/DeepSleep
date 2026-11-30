@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it } from '@jest/globals';
 import * as SQLite from 'expo-sqlite';
 import {
   deleteSessionAndAudio,
@@ -15,39 +15,35 @@ jest.mock('./recording-files', () => ({
   deleteRecordingFile: jest.fn(async () => true),
 }));
 
-jest.mock('expo-sqlite', () => {
-  // session-store caches the opened connection at module scope. Reuse one DB
-  // object for the entire suite so per-test query fixtures update that same
-  // cached connection rather than swapping an ignored connection underneath it.
-  const database = {
-    execAsync: jest.fn(async (_sql: string) => undefined),
-    runAsync: jest.fn(async (_sql: string, ..._params: (string | number | null)[]) => ({ changes: 1 })),
-    getFirstAsync: jest.fn(async <T>(_sql: string, ..._params: (string | number | null)[]): Promise<T | null> => null),
-    getAllAsync: jest.fn(async <T>(_sql: string, ..._params: (string | number | null)[]): Promise<T[]> => []),
-  };
-  const openDatabaseAsync = jest.fn(async () => database);
-  Object.assign(openDatabaseAsync, { mockDatabase: database });
-  return { openDatabaseAsync };
-});
+// session-store caches the opened database promise for the lifetime of the app.
+// Keep one shared in-memory database mock and change its methods per test instead
+// of replacing openDatabaseAsync after the repository has cached the first result.
+var mockSQLiteDatabase: {
+  execAsync: jest.Mock;
+  runAsync: jest.Mock;
+  getFirstAsync: jest.Mock;
+  getAllAsync: jest.Mock;
+} | undefined;
 
-const mockDatabase = (SQLite.openDatabaseAsync as jest.MockedFunction<any> & {
-  mockDatabase: {
-    execAsync: jest.Mock;
-    runAsync: jest.Mock;
-    getFirstAsync: jest.Mock;
-    getAllAsync: jest.Mock;
-  };
-}).mockDatabase;
+jest.mock('expo-sqlite', () => ({
+  openDatabaseAsync: jest.fn(async () => {
+    mockSQLiteDatabase ??= {
+      execAsync: jest.fn(async (_sql: string) => undefined),
+      runAsync: jest.fn(async (_sql: string, ..._params: (string | number | null)[]) => ({ changes: 1 })),
+      getFirstAsync: jest.fn(async <T>(_sql: string, ..._params: (string | number | null)[]): Promise<T | null> => null),
+      getAllAsync: jest.fn(async <T>(_sql: string, ..._params: (string | number | null)[]): Promise<T[]> => []),
+    };
+    return mockSQLiteDatabase;
+  }),
+}));
+
+async function getCachedDatabaseMock() {
+  if (!mockSQLiteDatabase) await listRecentSessions(1);
+  if (!mockSQLiteDatabase) throw new Error('The session database mock was not initialised.');
+  return mockSQLiteDatabase;
+}
 
 describe('local session metadata repository', () => {
-  beforeEach(() => {
-    mockDatabase.execAsync.mockClear();
-    mockDatabase.runAsync.mockReset().mockResolvedValue({ changes: 1 });
-    mockDatabase.getFirstAsync.mockReset().mockResolvedValue(null);
-    mockDatabase.getAllAsync.mockReset().mockResolvedValue([]);
-    (deleteRecordingFile as jest.Mock).mockReset().mockResolvedValue(true);
-  });
-
   it('initialises a local database and returns an empty recent history', async () => {
     await expect(listRecentSessions(7)).resolves.toEqual([]);
     expect(SQLite.openDatabaseAsync).toHaveBeenCalledWith('deepsleep-local.db');
@@ -71,39 +67,35 @@ describe('local session metadata repository', () => {
   });
 
   it('deletes the local file before deleting its session metadata', async () => {
-    mockDatabase.getFirstAsync.mockImplementation(async (sql: string, id?: string) =>
+    const getFirstAsync = jest.fn(async (sql: string, id?: string) =>
       sql.includes('SELECT recording_uri') && id
         ? { recordingUri: 'file:///app/deepsleep/night.m4a' }
         : null,
     );
+    const runAsync = jest.fn(async (_sql: string, ..._params: (string | number | null)[]) => ({ changes: 1 }));
+    const db = await getCachedDatabaseMock();
+    db.runAsync = runAsync;
+    db.getFirstAsync = getFirstAsync;
 
-    await expect(deleteSessionAndAudio('sleep-1')).resolves.toEqual({
-      deleted: true,
-      fileDeleted: true,
-    });
+    await expect(deleteSessionAndAudio('sleep-1')).resolves.toEqual({ deleted: true, fileDeleted: true });
     expect(deleteRecordingFile).toHaveBeenCalledWith('file:///app/deepsleep/night.m4a');
-    expect(mockDatabase.runAsync).toHaveBeenCalledWith(
-      'DELETE FROM sleep_sessions WHERE id = ?',
-      'sleep-1',
-    );
+    expect(runAsync).toHaveBeenCalledWith('DELETE FROM sleep_sessions WHERE id = ?', 'sleep-1');
   });
 
   it('keeps session metadata when file deletion fails', async () => {
-    mockDatabase.getFirstAsync.mockImplementation(async (sql: string, id?: string) =>
+    const getFirstAsync = jest.fn(async (sql: string, id?: string) =>
       sql.includes('SELECT recording_uri') && id
         ? { recordingUri: 'file:///app/deepsleep/night.m4a' }
         : null,
     );
-    (deleteRecordingFile as jest.Mock).mockResolvedValue(false);
+    const runAsync = jest.fn(async (_sql: string, ..._params: (string | number | null)[]) => ({ changes: 1 }));
+    const db = await getCachedDatabaseMock();
+    db.runAsync = runAsync;
+    db.getFirstAsync = getFirstAsync;
+    (deleteRecordingFile as jest.MockedFunction<any>).mockResolvedValue(false);
 
-    await expect(deleteSessionAndAudio('sleep-2')).resolves.toEqual({
-      deleted: false,
-      fileDeleted: false,
-    });
-    expect(mockDatabase.runAsync).not.toHaveBeenCalledWith(
-      'DELETE FROM sleep_sessions WHERE id = ?',
-      'sleep-2',
-    );
+    await expect(deleteSessionAndAudio('sleep-2')).resolves.toEqual({ deleted: false, fileDeleted: false });
+    expect(runAsync).not.toHaveBeenCalledWith('DELETE FROM sleep_sessions WHERE id = ?', 'sleep-2');
   });
 
   it('validates capture segments before persistence', async () => {
@@ -141,14 +133,18 @@ describe('local session metadata repository', () => {
       gapBeforeSeconds: 0,
       recordingUri: null,
     }];
-    mockDatabase.getAllAsync.mockImplementation(async (sql: string) =>
-      sql.includes('FROM capture_segments') ? segments : [],
+    const db = await getCachedDatabaseMock();
+    db.getAllAsync = jest.fn(async <T>(sql: string): Promise<T[]> =>
+      sql.includes('FROM capture_segments') ? segments as T[] : [],
     );
 
     await expect(listCaptureSegments('sleep-1')).resolves.toEqual(segments);
   });
 
   it('returns unknown coverage when no capture segments exist', async () => {
+    const db = await getCachedDatabaseMock();
+    db.getAllAsync = jest.fn(async <T>(): Promise<T[]> => []);
+
     await expect(getCaptureCoverageSummary('sleep-empty')).resolves.toMatchObject({
       sessionId: 'sleep-empty',
       segmentCount: 0,
@@ -158,9 +154,10 @@ describe('local session metadata repository', () => {
   });
 
   it('calculates measured capture coverage and leaves gaps explicit', async () => {
-    mockDatabase.getAllAsync.mockImplementation(async (sql: string) =>
+    const db = await getCachedDatabaseMock();
+    db.getAllAsync = jest.fn(async <T>(sql: string): Promise<T[]> =>
       sql.includes('FROM capture_segments')
-        ? [
+        ? ([
             {
               id: 'a',
               sessionId: 'sleep-3',
@@ -181,7 +178,7 @@ describe('local session metadata repository', () => {
               gapBeforeSeconds: 900,
               recordingUri: null,
             },
-          ]
+          ] as unknown as T[])
         : [],
     );
 
