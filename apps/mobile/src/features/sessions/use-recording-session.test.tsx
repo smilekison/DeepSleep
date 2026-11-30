@@ -107,7 +107,8 @@ describe('recording provider', () => {
 
   it('refuses to resume when microphone permission was revoked', async () => {
     const { result } = await mountRecordingHook();
-    await act(async () => { await result.current.start(); await result.current.pause(); });
+    await act(async () => { await result.current.start(); });
+    await act(async () => { await result.current.pause(); });
     (AudioModule.getRecordingPermissionsAsync as jest.Mock).mockResolvedValue({ granted: false });
     await act(async () => {
       await expect(result.current.resume()).rejects.toThrow('Microphone permission is no longer available');
