@@ -203,3 +203,59 @@ export async function listRecentSessions(days = 7): Promise<StoredSession[]> {
     new Date(Date.now() - safeDays * 24 * 60 * 60 * 1000).toISOString(),
   );
 }
+
+/** Coverage summary for a session's observed capture segments. */
+export interface CaptureCoverageSummary {
+  sessionId: string;
+  segmentCount: number;
+  capturedSeconds: number;
+  gapSeconds: number;
+  coveragePercent: number | null;
+  observedStartUtc: string | null;
+  observedEndUtc: string | null;
+}
+
+/**
+ * Summarise only timestamps and captured-segment metadata. A missing interval
+ * is a capture gap, not evidence that the user was asleep or awake.
+ */
+export async function getCaptureCoverageSummary(sessionId: string): Promise<CaptureCoverageSummary> {
+  const segments = await listCaptureSegments(sessionId);
+  if (segments.length === 0) {
+    return {
+      sessionId,
+      segmentCount: 0,
+      capturedSeconds: 0,
+      gapSeconds: 0,
+      coveragePercent: null,
+      observedStartUtc: null,
+      observedEndUtc: null,
+    };
+  }
+
+  const ordered = [...segments].sort((a, b) => Date.parse(a.startedAtUtc) - Date.parse(b.startedAtUtc));
+  const capturedSeconds = ordered.reduce((total, segment) => total + Math.max(0, segment.capturedSeconds), 0);
+  const gaps = ordered.reduce((total, segment) => total + Math.max(0, segment.gapBeforeSeconds), 0);
+  const firstStart = ordered[0].startedAtUtc;
+  const lastEnd = ordered.reduce<string | null>((latest, segment) => {
+    const candidate = segment.endedAtUtc;
+    if (!candidate) return latest;
+    return !latest || Date.parse(candidate) > Date.parse(latest) ? candidate : latest;
+  }, null);
+  const elapsedSeconds = firstStart && lastEnd
+    ? Math.max(0, (Date.parse(lastEnd) - Date.parse(firstStart)) / 1000)
+    : null;
+  const coveragePercent = elapsedSeconds === null || elapsedSeconds === 0
+    ? null
+    : Math.min(100, Math.round((capturedSeconds / elapsedSeconds) * 100));
+
+  return {
+    sessionId,
+    segmentCount: ordered.length,
+    capturedSeconds,
+    gapSeconds: gaps,
+    coveragePercent,
+    observedStartUtc: firstStart,
+    observedEndUtc: lastEnd,
+  };
+}
