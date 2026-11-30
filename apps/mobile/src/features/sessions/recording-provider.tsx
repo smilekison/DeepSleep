@@ -5,7 +5,8 @@ import {
   useAudioRecorder,
   useAudioRecorderState,
 } from 'expo-audio';
-import { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { loadLatestSession, saveSessionRecord } from '@/services/session-store';
 import type { ReactNode } from 'react';
 import { hasCurrentRecordingConsent } from '@/services/recording-consent';
 
@@ -56,6 +57,29 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
   const [snapshot, setSnapshot] = useState<RecordingSnapshot>(initialSnapshot);
   const [busy, setBusy] = useState(false);
 
+  // Restore the last saved report after process death. An unfinished capture is
+  // marked interrupted; it is never silently resumed without a permission check.
+  useEffect(() => {
+    let active = true;
+    void loadLatestSession().then((saved) => {
+      if (!active || !saved) return;
+      setSnapshot({
+        status: saved.status === 'recording' || saved.status === 'paused' ? 'interrupted' : saved.status,
+        sessionId: saved.id,
+        startedAtUtc: saved.startedAtUtc,
+        endedAtUtc: saved.endedAtUtc,
+        durationSeconds: saved.durationSeconds,
+        recordingUri: saved.recordingUri,
+        error: saved.status === 'recording' || saved.status === 'paused'
+          ? 'The previous recording was interrupted when the app closed. Review the session before starting again.'
+          : null,
+      });
+    }).catch(() => {
+      // A database read failure must not block a new consented recording.
+    });
+    return () => { active = false; };
+  }, []);
+
   const start = useCallback(async () => {
     if (busy || snapshot.status === 'recording' || snapshot.status === 'paused') return;
     setBusy(true);
@@ -81,10 +105,12 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
       const startedAtUtc = new Date().toISOString();
       const sessionId = `sleep-${Date.now()}`;
       recorder.record();
-      setSnapshot({
+      const nextSnapshot: RecordingSnapshot = {
         status: 'recording', sessionId, startedAtUtc, endedAtUtc: null,
         durationSeconds: 0, recordingUri: null, error: null,
-      });
+      };
+      await saveSessionRecord(nextSnapshot);
+      setSnapshot(nextSnapshot);
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : 'Unable to start audio recording.';
       setSnapshot((current) => ({ ...current, status: 'failed', error: message }));
@@ -132,21 +158,23 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
     try {
       await recorder.stop();
       const endedAtUtc = new Date().toISOString();
-      setSnapshot((current) => ({
-        ...current,
+      const completed: RecordingSnapshot = {
+        ...snapshot,
         status: 'completed',
         endedAtUtc,
-        durationSeconds: Math.max(current.durationSeconds, Math.round(recorderState.durationMillis / 1000)),
+        durationSeconds: Math.max(snapshot.durationSeconds, Math.round(recorderState.durationMillis / 1000)),
         recordingUri: recorder.uri ?? null,
         error: null,
-      }));
+      };
+      await saveSessionRecord(completed);
+      setSnapshot(completed);
     } catch (cause) {
       setSnapshot((current) => ({ ...current, status: 'failed', error: cause instanceof Error ? cause.message : 'Unable to finalise the recording.' }));
       throw cause;
     } finally {
       setBusy(false);
     }
-  }, [busy, recorder, recorderState.durationMillis, snapshot.status]);
+  }, [busy, recorder, recorderState.durationMillis, snapshot]);
 
   const value = useMemo<RecordingContextValue>(() => ({
     snapshot: {
