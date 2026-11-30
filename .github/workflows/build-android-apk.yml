@@ -48,6 +48,10 @@ jobs:
           cache-dependency-path: apps/mobile/android/*.gradle*
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          # Do not let setup-android install the removed legacy `tools` package.
+          # The next step installs the exact SDK packages required by Gradle.
+          packages: ''
       - name: Install Android SDK packages
         run: |
           yes | sdkmanager --licenses
