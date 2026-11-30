@@ -57,7 +57,7 @@ describe('recording provider', () => {
 
   it('does not record without current in-app consent', async () => {
     (hasCurrentRecordingConsent as jest.Mock).mockResolvedValue(false);
-    const { result } = await renderHook(() => useRecordingSession(), { wrapper });
+    const { result } = renderHook(() => useRecordingSession(), { wrapper });
     await act(async () => {
       await expect(result.current.start()).rejects.toThrow('Recording consent is required.');
     });

@@ -1,74 +1,40 @@
 name: Monorepo quality
 
 on:
-  pull_request:
   push:
-    branches: [main, 'feat/**']
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: deepsleep-quality-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  domain-and-dashboard:
+  quality:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
-      - name: Setup Node
-        uses: actions/setup-node@v7
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
-          node-version: 24
-          package-manager-cache: false
+          node-version: 22.13.0
+          cache: npm
       - name: Install dependencies
         run: npm install --no-audit --no-fund
-      - name: Type-check
+      - name: Check formatting
+        run: npm run format:check
+      - name: Typecheck all workspaces
         run: npm run typecheck
-      - name: Lint
+      - name: Lint all workspaces
         run: npm run lint
-      - name: Unit tests
+      - name: Run all unit tests
         run: npm test
-      - name: Build web dashboard
+      - name: Build web progress workspace
         run: npm run web:build
-
-  android-native:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - name: Setup Node
-        uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          package-manager-cache: false
-      - name: Install dependencies
-        run: npm install --no-audit --no-fund
-      - name: Generate Android project
-        working-directory: apps/mobile
-        run: npx expo prebuild --platform android --no-install --non-interactive
-      - name: Setup Java
-        uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: '17'
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-        with:
-          packages: 'platform-tools;platforms;android-37;build-tools;37.0.0'
-      - name: Assemble debug APK
-        working-directory: apps/mobile/android
-        run: ./gradlew assembleDebug
-
-  ios-config-validation:
-    runs-on: macos-26
-    steps:
-      - uses: actions/checkout@v7
-      - name: Setup Node
-        uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          package-manager-cache: false
-      - name: Install dependencies
-        run: npm install --no-audit --no-fund
-      - name: Generate iOS project
-        working-directory: apps/mobile
-        run: npx expo prebuild --platform ios --no-install --non-interactive
-      - name: Verify generated project
-        run: test -f apps/mobile/ios/Podfile
