@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useFocusEffect } from 'expo-router';
-import { ActivityIndicator, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { listRecentSessions, type StoredSession } from '@/services/session-store';
+import { ActivityIndicator, Alert, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { deleteSessionAndAudio, listRecentSessions, type StoredSession } from '@/services/session-store';
 import { useAppTheme } from '@/theme/use-app-theme';
 
 function duration(seconds: number): string {
@@ -16,6 +16,7 @@ export default function HistoryScreen() {
   const [sessions, setSessions] = useState<StoredSession[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -26,6 +27,23 @@ export default function HistoryScreen() {
       setError(cause instanceof Error ? cause.message : 'Your local session history could not be loaded.');
     } finally {
       setLoading(false);
+    }
+  }, []);
+
+  const removeSession = useCallback(async (item: StoredSession) => {
+    setDeletingId(item.id);
+    setError(null);
+    try {
+      const result = await deleteSessionAndAudio(item.id);
+      if (!result.deleted) {
+        setError('The recording could not be fully deleted. Its history entry has been kept so you can retry.');
+        return;
+      }
+      setSessions((current) => current.filter((session) => session.id !== item.id));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'This session could not be deleted.');
+    } finally {
+      setDeletingId(null);
     }
   }, []);
 
@@ -54,6 +72,24 @@ export default function HistoryScreen() {
               <Text style={[styles.status, { color: colors.accent }]}>{item.status.toUpperCase()}</Text>
             </View>
             {item.endedAtUtc ? <Text style={[styles.meta, { color: colors.subtle }]}>Ended {new Date(item.endedAtUtc).toLocaleTimeString()}</Text> : null}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Delete session from ${item.startedAtUtc ? new Date(item.startedAtUtc).toLocaleDateString() : 'unknown date'}`}
+              disabled={deletingId !== null}
+              onPress={() => {
+                Alert.alert(
+                  'Delete this session?',
+                  'The local recording and its session history will be deleted from this device. This cannot be undone.',
+                  [
+                    { text: 'Cancel', style: 'cancel' },
+                    { text: 'Delete', style: 'destructive', onPress: () => { void removeSession(item); } },
+                  ],
+                );
+              }}
+              style={[styles.deleteButton, deletingId === item.id && styles.disabled]}
+            >
+              <Text style={styles.deleteText}>{deletingId === item.id ? 'Deleting…' : 'Delete session and recording'}</Text>
+            </Pressable>
           </View>
         ))}
         <Link href="/session" style={styles.link}>Back to sleep recording</Link>
@@ -77,4 +113,7 @@ const styles = StyleSheet.create({
   status: { fontSize: 11, fontWeight: '700', letterSpacing: 1 },
   error: { color: '#A13E32', marginTop: 18 },
   link: { fontSize: 14, fontWeight: '700', marginTop: 20, color: '#245A48' },
+  deleteButton: { borderWidth: 1, borderColor: '#D9A59B', borderRadius: 12, padding: 12, alignItems: 'center', marginTop: 14 },
+  deleteText: { color: '#A13E32', fontWeight: '700', fontSize: 12 },
+  disabled: { opacity: 0.5 },
 });
