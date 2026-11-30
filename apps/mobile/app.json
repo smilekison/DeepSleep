@@ -15,7 +15,7 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "DeepSleep uses your microphone only during a sleep tracking session to identify possible overnight sounds.",
+          "microphonePermission": "DeepSleep records sounds near your bed during a sleep tracking session to identify possible overnight sounds. This may include other people; obtain consent as required by local law.",
           "enableBackgroundRecording": true
         }
       ],
@@ -26,19 +26,35 @@
           "faceIDPermission": "Allow DeepSleep to protect your privacy settings."
         }
       ],
-      "expo-sqlite"
+      "expo-sqlite",
+      "expo-notifications",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 24,
+            "compileSdkVersion": 37,
+            "targetSdkVersion": 36,
+            "buildToolsVersion": "37.0.0"
+          },
+          "ios": {
+            "deploymentTarget": "16.4"
+          }
+        }
+      ]
     ],
     "ios": {
       "supportsTablet": false,
       "infoPlist": {
-        "NSMicrophoneUsageDescription": "DeepSleep uses the microphone during a session to analyse overnight sounds."
+        "NSMicrophoneUsageDescription": "DeepSleep records sounds near your bed during a sleep tracking session to identify possible overnight sounds. This may include other people; obtain consent as required by local law."
       }
     },
     "android": {
       "permissions": [
         "RECORD_AUDIO",
         "FOREGROUND_SERVICE",
-        "FOREGROUND_SERVICE_MICROPHONE"
+        "FOREGROUND_SERVICE_MICROPHONE",
+        "WAKE_LOCK"
       ],
       "blockedPermissions": [
         "android.permission.READ_MEDIA_AUDIO"
