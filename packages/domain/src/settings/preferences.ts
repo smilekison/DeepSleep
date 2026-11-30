@@ -72,20 +72,26 @@ function isClipRetention(value: unknown): value is DeepSleepPreferences['clipRet
 export function parsePreferences(value: unknown): DeepSleepPreferences {
   if (!isRecord(value)) throw new InvalidPreferencesError('root', 'Preferences must be an object.');
 
+  if (value.schedule !== undefined && !isRecord(value.schedule)) throw new InvalidPreferencesError('schedule', 'Schedule preferences must be an object.');
+  if (value.notifications !== undefined && !isRecord(value.notifications)) throw new InvalidPreferencesError('notifications', 'Notification preferences must be an object.');
   const scheduleInput = isRecord(value.schedule) ? value.schedule : DEFAULT_PREFERENCES.schedule;
   const notificationInput = isRecord(value.notifications) ? value.notifications : DEFAULT_PREFERENCES.notifications;
   const scheduleDays = scheduleInput.days ?? DEFAULT_PREFERENCES.schedule.days;
+  const maxSessionDurationHours = value.maxSessionDurationHours ?? DEFAULT_PREFERENCES.maxSessionDurationHours;
+  const rawAudioRetentionDays = value.rawAudioRetentionDays ?? DEFAULT_PREFERENCES.rawAudioRetentionDays;
+  const saveEventClips = value.saveEventClips ?? DEFAULT_PREFERENCES.saveEventClips;
+  const clipRetentionDays = value.clipRetentionDays ?? DEFAULT_PREFERENCES.clipRetentionDays;
 
-  if (!Number.isInteger(value.maxSessionDurationHours) || (value.maxSessionDurationHours as number) < 1 || (value.maxSessionDurationHours as number) > 12) {
+  if (!Number.isInteger(maxSessionDurationHours) || (maxSessionDurationHours as number) < 1 || (maxSessionDurationHours as number) > 12) {
     throw new InvalidPreferencesError('maxSessionDurationHours', 'Session duration must be a whole number from 1 to 12 hours.');
   }
-  if (!isRetention(value.rawAudioRetentionDays)) {
+  if (!isRetention(rawAudioRetentionDays)) {
     throw new InvalidPreferencesError('rawAudioRetentionDays', 'Raw audio retention must be 0, 1, 3, 7, 14 or 30 days.');
   }
-  if (typeof value.saveEventClips !== 'boolean') {
+  if (typeof saveEventClips !== 'boolean') {
     throw new InvalidPreferencesError('saveEventClips', 'Clip saving must be enabled or disabled.');
   }
-  if (!isClipRetention(value.clipRetentionDays)) {
+  if (!isClipRetention(clipRetentionDays)) {
     throw new InvalidPreferencesError('clipRetentionDays', 'Clip retention must be 1, 3, 7, 14 or 30 days.');
   }
   if (scheduleInput.enabled !== undefined && typeof scheduleInput.enabled !== 'boolean') {
@@ -122,10 +128,10 @@ export function parsePreferences(value: unknown): DeepSleepPreferences {
   }
 
   return Object.freeze({
-    maxSessionDurationHours: value.maxSessionDurationHours as number,
-    rawAudioRetentionDays: value.rawAudioRetentionDays,
-    saveEventClips: value.saveEventClips,
-    clipRetentionDays: value.clipRetentionDays,
+    maxSessionDurationHours: maxSessionDurationHours as number,
+    rawAudioRetentionDays,
+    saveEventClips,
+    clipRetentionDays,
     historyRetentionDays: 7,
     schedule: Object.freeze({
       enabled: scheduleInput.enabled === true,
