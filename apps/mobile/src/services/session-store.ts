@@ -1,4 +1,5 @@
 import * as SQLite from 'expo-sqlite';
+import { deleteRecordingFile } from './recording-files';
 
 export type SessionStatus = 'idle' | 'preparing' | 'recording' | 'paused' | 'interrupted' | 'finalising' | 'completed' | 'failed';
 export type CaptureSegmentStatus = 'recording' | 'paused' | 'interrupted' | 'completed';
@@ -180,7 +181,6 @@ export async function deleteSessionAndAudio(sessionId: string): Promise<SessionD
 
   let fileDeleted = true;
   if (session.recordingUri) {
-    const { deleteRecordingFile } = await import('./recording-files');
     fileDeleted = await deleteRecordingFile(session.recordingUri);
   }
   if (!fileDeleted) return { deleted: false, fileDeleted: false };
