@@ -7,6 +7,7 @@ interface NativeCaptureModule {
   pause(): Promise<void>;
   resume(): Promise<void>;
   stop(): Promise<void>;
+  deleteSession(sessionId: string): Promise<void>;
 }
 const nativeModule = requireOptionalNativeModule<NativeCaptureModule>('DeepSleepAudio');
 export const nativeCapture: NativeCapturePort = {
@@ -33,6 +34,10 @@ export const nativeCapture: NativeCapturePort = {
   async stop() {
     if (!nativeModule) throw new Error('Native audio capture is not installed for ' + Platform.OS + ' yet.');
     await nativeModule.stop();
+  },
+  async deleteSession(sessionId) {
+    if (!nativeModule) return;
+    await nativeModule.deleteSession(sessionId);
   },
   subscribe() { return () => undefined; },
 };

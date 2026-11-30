@@ -68,7 +68,8 @@ class DeepSleepAudioService : Service() {
     }
     val requestedSession = intent.getStringExtra(EXTRA_SESSION_ID) ?: return
     val consentVersion = intent.getStringExtra(EXTRA_CONSENT_VERSION) ?: return
-    if (consentVersion.isBlank() || checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+    if (!requestedSession.matches(Regex("[A-Za-z0-9_-]{1,80}")) || consentVersion.isBlank() ||
+      checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
       stopSelf()
       return
     }
@@ -283,7 +284,8 @@ class DeepSleepAudioService : Service() {
   }
 
   private fun stopCapture() {
-    if (!running && prefs.getString("status", null) != "paused") {
+    val currentStatus = prefs.getString("status", null)
+    if (!running && currentStatus != "paused") {
       stopForeground(STOP_FOREGROUND_REMOVE)
       stopSelf()
       return
@@ -319,8 +321,9 @@ class DeepSleepAudioService : Service() {
   }
 
   override fun onDestroy() {
-    if (running) {
+    if (running || paused) {
       running = false
+      paused = false
       try { recorder?.stop() } catch (_: Throwable) { }
       synchronized(workerMonitor) { workerMonitor.notifyAll() }
       worker?.join(2_000)
@@ -344,6 +347,16 @@ class DeepSleepAudioService : Service() {
     private const val READ_BYTES = 8_192
     private const val CHUNK_BYTES = SAMPLE_RATE * 2 * 10
     private val MAGIC = byteArrayOf(0x44, 0x53, 0x41, 0x31)
+
+    fun deleteSession(context: Context, id: String): Boolean {
+      require(id.matches(Regex("[A-Za-z0-9_-]{1,80}"))) { "Invalid session identifier." }
+      val directory = File(context.filesDir, "sleep-audio/$id")
+      if (!directory.exists()) return true
+      if (!directory.canonicalPath.startsWith(File(context.filesDir, "sleep-audio").canonicalPath + File.separator)) {
+        throw SecurityException("Refusing to delete outside the audio storage directory.")
+      }
+      return directory.deleteRecursively()
+    }
 
     fun snapshot(context: Context): Map<String, Any?> {
       val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

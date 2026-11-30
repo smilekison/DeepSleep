@@ -251,8 +251,23 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
   useEffect(() => clearAutoStop, [clearAutoStop]);
 
   const withdrawConsent = useCallback(async () => {
+    // Withdraw the purpose-specific permission first, then guarantee we attempt to stop the OS recorder.
     await withdrawRecordingConsent(new Date().toISOString());
-    if (isActive(snapshotRef.current.status)) await stop();
+    if (!isActive(snapshotRef.current.status)) return;
+    try {
+      await stop();
+    } catch (cause) {
+      await nativeCapture.stop().catch(() => undefined);
+      const native = await nativeCapture.getSnapshot().catch(() => null);
+      setSnapshot((current) => ({
+        ...current,
+        status: 'interrupted',
+        durationSeconds: Math.max(current.durationSeconds, native?.capturedSeconds ?? 0),
+        gapCount: native?.gapCount ?? current.gapCount,
+        error: cause instanceof Error ? cause.message : 'Consent was withdrawn. Verify that native recording has stopped.',
+      }));
+      throw cause;
+    }
   }, [stop]);
 
   const value = useMemo<RecordingContextValue>(() => ({

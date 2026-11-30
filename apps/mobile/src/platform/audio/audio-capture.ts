@@ -19,6 +19,8 @@ export interface NativeCapturePort {
   resume(): Promise<void>;
   /** Stop and commit the last audio chunk before resolving. */
   stop(): Promise<void>;
+  /** Delete only an inactive session's native audio directory. */
+  deleteSession(sessionId: string): Promise<void>;
   /** Subscribe to native lifecycle events where the platform supports them. */
   subscribe(listener: (snapshot: CaptureSnapshot) => void): () => void;
 }
