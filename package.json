@@ -24,7 +24,10 @@
     "test:mobile": "npm run test --workspace @deepsleep/mobile",
     "test:web": "npm run test --workspace @deepsleep/web",
     "typecheck:mobile": "npm run typecheck --workspace @deepsleep/mobile",
-    "typecheck:web": "npm run typecheck --workspace @deepsleep/web"
+    "typecheck:web": "npm run typecheck --workspace @deepsleep/web",
+    "prebuild": "npm run typecheck && npm run lint && npm test && npm run web:build",
+    "dev:dashboard": "npm run dev --workspace @deepsleep/web",
+    "mobile:doctor": "npm run doctor --workspace @deepsleep/mobile"
   },
   "devDependencies": {
     "prettier": "^3.6.2",
