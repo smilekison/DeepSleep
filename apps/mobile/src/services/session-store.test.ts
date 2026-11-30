@@ -1,6 +1,6 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import * as SQLite from 'expo-sqlite';
-import { deleteSessionAndAudio, listRecentSessions, loadLatestSession, saveSessionRecord } from './session-store';
+import { deleteSessionAndAudio, listCaptureSegments, listRecentSessions, loadLatestSession, saveCaptureSegment, saveSessionRecord } from './session-store';
 import { deleteRecordingFile } from './recording-files';
 
 jest.mock('./recording-files', () => ({ deleteRecordingFile: jest.fn(async () => true) }));
@@ -64,6 +64,28 @@ describe('local session metadata repository', () => {
     (deleteRecordingFile as jest.Mock).mockResolvedValue(false);
     await expect(deleteSessionAndAudio('sleep-2')).resolves.toEqual({ deleted: false, fileDeleted: false });
     expect(runAsync).not.toHaveBeenCalledWith('DELETE FROM sleep_sessions WHERE id = ?', 'sleep-2');
+  });
+
+  it('validates capture segments before persistence', async () => {
+    await expect(saveCaptureSegment({
+      id: 'segment-1', sessionId: 'sleep-1', startedAtUtc: '2026-11-30T20:00:00.000Z',
+      endedAtUtc: null, capturedSeconds: -1, status: 'recording', gapBeforeSeconds: 0, recordingUri: null,
+    })).rejects.toThrow('Captured seconds must be a non-negative finite number.');
+    await expect(saveCaptureSegment({
+      id: 'segment-2', sessionId: 'sleep-1', startedAtUtc: 'invalid',
+      endedAtUtc: null, capturedSeconds: 4, status: 'recording', gapBeforeSeconds: 0, recordingUri: null,
+    })).rejects.toThrow('Segment start time must be valid.');
+  });
+
+  it('reads capture segments for a session in chronological order', async () => {
+    const segments = [{ id: 'seg-1', sessionId: 'sleep-1', startedAtUtc: '2026-11-30T20:00:00.000Z', endedAtUtc: null, capturedSeconds: 12, status: 'recording', gapBeforeSeconds: 0, recordingUri: null }];
+    (SQLite.openDatabaseAsync as jest.Mock).mockResolvedValue({
+      execAsync: jest.fn(async () => undefined),
+      runAsync: jest.fn(async () => ({ changes: 1 })),
+      getFirstAsync: jest.fn(async () => null),
+      getAllAsync: jest.fn(async () => segments),
+    });
+    await expect(listCaptureSegments('sleep-1')).resolves.toEqual(segments);
   });
 
   it('returns null when there is no saved session', async () => {
