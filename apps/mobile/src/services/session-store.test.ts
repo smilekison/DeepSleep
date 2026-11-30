@@ -1,3 +1,4 @@
+// Exercise the same cached database instance used by the repository in production.
 import { describe, expect, it } from '@jest/globals';
 import * as SQLite from 'expo-sqlite';
 import {
