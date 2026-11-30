@@ -45,7 +45,7 @@ The dashboard is a project visibility tool. It does not record microphone audio,
 npm run dev:mobile
 ```
 
-The mobile app uses Expo SDK 58 / React Native 0.88. Generate native projects and use a development build for background audio work. Expo Go is not a sufficient environment for validating the actual recording service or locked-screen lifecycle.
+The mobile app uses Expo SDK 58 / React Native 0.88. Generate native projects and use a development build for background audio work. The apps/mobile project is the only mobile app source; the original root-level React Native scaffold has been removed. Expo Go is not a sufficient environment for validating the actual recording service or locked-screen lifecycle.
 
 ```bash
 npm run doctor
