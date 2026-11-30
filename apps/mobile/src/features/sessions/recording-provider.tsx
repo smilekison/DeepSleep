@@ -7,8 +7,9 @@ import {
 } from 'expo-audio';
 import { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
+import { hasCurrentRecordingConsent } from '@/services/recording-consent';
 
-export type RecordingStatus = 'idle' | 'preparing' | 'recording' | 'paused' | 'finalising' | 'completed' | 'failed';
+export type RecordingStatus = 'idle' | 'preparing' | 'recording' | 'paused' | 'interrupted' | 'finalising' | 'completed' | 'failed';
 
 export interface RecordingSnapshot {
   status: RecordingStatus;
@@ -42,9 +43,8 @@ const initialSnapshot: RecordingSnapshot = {
 const RecordingContext = createContext<RecordingContextValue | null>(null);
 
 /**
- * Owns the Expo AudioRecorder above the navigation stack so changing screens
- * cannot dispose the recorder. The native audio service continues capture when
- * the OS permits background recording; React state is only a UI projection.
+ * Owns the recorder above the navigation stack so screen changes do not dispose it.
+ * Native recording continues in the background only where the OS permits it.
  */
 export function RecordingProvider({ children }: { children: ReactNode }) {
   const recorder = useAudioRecorder({
@@ -61,10 +61,11 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
     setBusy(true);
     setSnapshot((current) => ({ ...current, status: 'preparing', error: null, recordingUri: null }));
     try {
+      if (!(await hasCurrentRecordingConsent())) {
+        throw new Error('Recording consent is required. Review the recording disclosure before starting.');
+      }
       const permission = await AudioModule.getRecordingPermissionsAsync();
-      const granted = permission.granted
-        ? permission
-        : await AudioModule.requestRecordingPermissionsAsync();
+      const granted = permission.granted ? permission : await AudioModule.requestRecordingPermissionsAsync();
       if (!granted.granted) throw new Error('Microphone permission is required to record a sleep session.');
       await setAudioModeAsync({
         playsInSilentMode: true,
@@ -81,13 +82,8 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
       const sessionId = `sleep-${Date.now()}`;
       recorder.record();
       setSnapshot({
-        status: 'recording',
-        sessionId,
-        startedAtUtc,
-        endedAtUtc: null,
-        durationSeconds: 0,
-        recordingUri: null,
-        error: null,
+        status: 'recording', sessionId, startedAtUtc, endedAtUtc: null,
+        durationSeconds: 0, recordingUri: null, error: null,
       });
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : 'Unable to start audio recording.';
@@ -116,6 +112,7 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
     if (busy || snapshot.status !== 'paused') return;
     setBusy(true);
     try {
+      if (!(await hasCurrentRecordingConsent())) throw new Error('Recording consent has been withdrawn.');
       const permission = await AudioModule.getRecordingPermissionsAsync();
       if (!permission.granted) throw new Error('Microphone permission is no longer available. Re-enable it before resuming.');
       recorder.record();
@@ -158,11 +155,7 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
         ? Math.max(snapshot.durationSeconds, Math.round(recorderState.durationMillis / 1000))
         : snapshot.durationSeconds,
     },
-    busy,
-    start,
-    pause,
-    resume,
-    stop,
+    busy, start, pause, resume, stop,
   }), [snapshot, recorderState.durationMillis, busy, start, pause, resume, stop]);
 
   return <RecordingContext.Provider value={value}>{children}</RecordingContext.Provider>;
