@@ -7,46 +7,29 @@
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
-    "experiments": {
-      "typedRoutes": true
-    },
+    "experiments": { "typedRoutes": true },
     "plugins": [
       "expo-router",
-      [
-        "expo-audio",
-        {
-          "microphonePermission": "DeepSleep records sounds near your bed during a sleep tracking session to identify possible overnight sounds. This may include other people; obtain consent as required by local law.",
-          "enableBackgroundRecording": true
-        }
-      ],
-      [
-        "expo-secure-store",
-        {
-          "configureAndroidBackup": true,
-          "faceIDPermission": "Allow DeepSleep to protect your privacy settings."
-        }
-      ],
+      "./plugins/with-deepsleep-audio",
+      ["expo-audio", {
+        "microphonePermission": "DeepSleep records sounds near your bed during a sleep tracking session to identify possible overnight sounds. This may include other people; obtain consent as required by local law.",
+        "enableBackgroundRecording": true
+      }],
+      ["expo-secure-store", {
+        "configureAndroidBackup": true,
+        "faceIDPermission": "Allow DeepSleep to protect your privacy settings."
+      }],
       "expo-sqlite",
-      [
-        "expo-notifications",
-        {
-          "enableRemoteNotifications": false
-        }
-      ],
-      [
-        "expo-build-properties",
-        {
-          "android": {
-            "minSdkVersion": 24,
-            "compileSdkVersion": 37,
-            "targetSdkVersion": 37,
-            "buildToolsVersion": "37.0.0"
-          },
-          "ios": {
-            "deploymentTarget": "16.4"
-          }
-        }
-      ]
+      ["expo-notifications", { "enableRemoteNotifications": false }],
+      ["expo-build-properties", {
+        "android": {
+          "minSdkVersion": 24,
+          "compileSdkVersion": 37,
+          "targetSdkVersion": 37,
+          "buildToolsVersion": "37.0.0"
+        },
+        "ios": { "deploymentTarget": "16.4" }
+      }]
     ],
     "ios": {
       "supportsTablet": false,
@@ -55,18 +38,9 @@
       }
     },
     "android": {
-      "permissions": [
-        "RECORD_AUDIO",
-        "FOREGROUND_SERVICE",
-        "FOREGROUND_SERVICE_MICROPHONE",
-        "WAKE_LOCK"
-      ],
-      "blockedPermissions": [
-        "android.permission.READ_MEDIA_AUDIO"
-      ]
+      "permissions": ["RECORD_AUDIO", "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_MICROPHONE", "WAKE_LOCK"],
+      "blockedPermissions": ["android.permission.READ_MEDIA_AUDIO"]
     },
-    "extra": {
-      "router": {}
-    }
+    "extra": { "router": {} }
   }
 }

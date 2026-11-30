@@ -1,4 +1,5 @@
-import { NativeEventEmitter, NativeModules, Platform } from 'react-native';
+import { Platform } from 'react-native';
+import { requireOptionalNativeModule } from 'expo-modules-core';
 import type { CaptureSnapshot, NativeCapturePort } from './audio-capture';
 
 interface NativeCaptureModule {
@@ -9,35 +10,7 @@ interface NativeCaptureModule {
   stop(): Promise<void>;
 }
 
-const nativeModule = NativeModules.DeepSleepAudio as NativeCaptureModule | undefined;
-const emitter = nativeModule ? new NativeEventEmitter(NativeModules.DeepSleepAudio) : null;
-
-const captureStatuses = new Set([
-  'unavailable',
-  'idle',
-  'preparing',
-  'recording',
-  'paused',
-  'interrupted',
-  'finalising',
-  'failed',
-]);
-
-function isCaptureSnapshot(payload: Object): payload is CaptureSnapshot {
-  const value = payload as Record<string, unknown>;
-  return (
-    typeof value.status === 'string' &&
-    captureStatuses.has(value.status) &&
-    (typeof value.sessionId === 'string' || value.sessionId === null) &&
-    (typeof value.startedAtUtc === 'string' || value.startedAtUtc === null) &&
-    (typeof value.lastCommittedAudioAtUtc === 'string' || value.lastCommittedAudioAtUtc === null) &&
-    typeof value.capturedSeconds === 'number' &&
-    Number.isFinite(value.capturedSeconds) &&
-    typeof value.gapCount === 'number' &&
-    Number.isInteger(value.gapCount) &&
-    value.gapCount >= 0
-  );
-}
+const nativeModule = requireOptionalNativeModule<NativeCaptureModule>('DeepSleepAudio');
 
 export const nativeCapture: NativeCapturePort = {
   async getSnapshot() {
@@ -52,46 +25,26 @@ export const nativeCapture: NativeCapturePort = {
         reason: `Native audio capture is not installed for ${Platform.OS} yet.`,
       };
     }
-
     return nativeModule.getSnapshot();
   },
-
   async start(sessionId, consentVersion) {
-    if (!nativeModule) {
-      throw new Error('Native capture is not installed in this development build.');
-    }
+    if (!nativeModule) throw new Error(`Native audio capture is not installed for ${Platform.OS} yet.`);
     await nativeModule.start(sessionId, consentVersion);
   },
-
   async pause() {
-    if (!nativeModule) {
-      throw new Error('Native capture is not installed in this development build.');
-    }
+    if (!nativeModule) throw new Error(`Native audio capture is not installed for ${Platform.OS} yet.`);
     await nativeModule.pause();
   },
-
   async resume() {
-    if (!nativeModule) {
-      throw new Error('Native capture is not installed in this development build.');
-    }
+    if (!nativeModule) throw new Error(`Native audio capture is not installed for ${Platform.OS} yet.`);
     await nativeModule.resume();
   },
-
   async stop() {
-    if (!nativeModule) {
-      throw new Error('Native capture is not installed in this development build.');
-    }
+    if (!nativeModule) throw new Error(`Native audio capture is not installed for ${Platform.OS} yet.`);
     await nativeModule.stop();
   },
-
-  subscribe(listener) {
-    if (!emitter) return () => undefined;
-
-    // Native event payloads are runtime-validated before entering the typed domain.
-    const subscription = emitter.addListener('DeepSleepCaptureStatus', (payload: Object) => {
-      if (isCaptureSnapshot(payload)) listener(payload);
-    });
-
-    return () => subscription.remove();
+  // Snapshot polling remains explicit until native lifecycle events are wired.
+  subscribe() {
+    return () => undefined;
   },
 };
