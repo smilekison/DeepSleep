@@ -5,7 +5,7 @@ import {
   useAudioRecorder,
   useAudioRecorderState,
 } from 'expo-audio';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { loadLatestSession, saveSessionRecord } from '@/services/session-store';
 import type { ReactNode } from 'react';
 import { hasCurrentRecordingConsent } from '@/services/recording-consent';
@@ -63,6 +63,7 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
   const [snapshot, setSnapshot] = useState<RecordingSnapshot>(initialSnapshot);
   const [busy, setBusy] = useState(false);
   const [preferences, setPreferences] = useState<RecordingPreferences>({ maxSessionDurationHours: 8 });
+  const autoStopRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Restore the last saved report after process death. An unfinished capture is
   // marked interrupted; it is never silently resumed without a permission check.
@@ -85,6 +86,11 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
       // A database read failure must not block a new consented recording.
     });
     return () => { active = false; };
+  }, []);
+
+  const clearAutoStop = useCallback(() => {
+    if (autoStopRef.current) clearTimeout(autoStopRef.current);
+    autoStopRef.current = null;
   }, []);
 
   const updateRecordingPreferences = useCallback((next: RecordingPreferences) => {
@@ -168,6 +174,7 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
     setBusy(true);
     setSnapshot((current) => ({ ...current, status: 'finalising' }));
     try {
+      clearAutoStop();
       await recorder.stop();
       const endedAtUtc = new Date().toISOString();
       const completed: RecordingSnapshot = {
@@ -186,7 +193,18 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
     } finally {
       setBusy(false);
     }
-  }, [busy, recorder, recorderState.durationMillis, snapshot]);
+  }, [busy, recorder, recorderState.durationMillis, snapshot, clearAutoStop]);
+
+  useEffect(() => {
+    clearAutoStop();
+    if (snapshot.status !== 'recording' || !snapshot.startedAtUtc) return;
+    const elapsed = Math.max(0, Date.now() - Date.parse(snapshot.startedAtUtc));
+    const remaining = Math.max(0, preferences.maxSessionDurationHours * 60 * 60 * 1000 - elapsed);
+    autoStopRef.current = setTimeout(() => { void stop(); }, remaining);
+    return clearAutoStop;
+  }, [snapshot.status, snapshot.startedAtUtc, preferences.maxSessionDurationHours, stop, clearAutoStop]);
+
+  useEffect(() => clearAutoStop, [clearAutoStop]);
 
   const value = useMemo<RecordingContextValue>(() => ({
     snapshot: {
