@@ -15,19 +15,19 @@ describe('IndexRoute', () => {
   it('routes a first-time user to the consent disclosure', async () => {
     (hasCurrentRecordingConsent as jest.Mock).mockResolvedValue(false);
     render(<IndexRoute />);
-    await waitFor(() => expect(Redirect).toHaveBeenCalledWith(expect.objectContaining({ href: '/consent' })));
+    await waitFor(() => expect(Redirect).toHaveBeenCalledWith(expect.objectContaining({ href: '/consent' }), undefined));
   });
 
   it('routes a returning consented user to the session screen', async () => {
     (hasCurrentRecordingConsent as jest.Mock).mockResolvedValue(true);
     render(<IndexRoute />);
-    await waitFor(() => expect(Redirect).toHaveBeenCalledWith(expect.objectContaining({ href: '/session' })));
+    await waitFor(() => expect(Redirect).toHaveBeenCalledWith(expect.objectContaining({ href: '/session' }), undefined));
   });
 
   it('fails closed and shows consent when stored consent cannot be read', async () => {
     (hasCurrentRecordingConsent as jest.Mock).mockRejectedValue(new Error('Secure storage unavailable'));
     render(<IndexRoute />);
-    await waitFor(() => expect(Redirect).toHaveBeenCalledWith(expect.objectContaining({ href: '/consent' })));
+    await waitFor(() => expect(Redirect).toHaveBeenCalledWith(expect.objectContaining({ href: '/consent' }), undefined));
 
   });
 });
