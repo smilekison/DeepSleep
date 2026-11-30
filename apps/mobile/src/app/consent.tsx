@@ -2,8 +2,10 @@ import { useState } from 'react';
 import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { grantRecordingConsent } from '@/services/recording-consent';
+import { useAppTheme } from '@/theme/use-app-theme';
 
 export default function ConsentScreen() {
+  const { colors } = useAppTheme();
   const [accepted, setAccepted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -23,13 +25,13 @@ export default function ConsentScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}>
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.eyebrow}>DEEPSLEEP · PHASE 1</Text>
-        <Text style={styles.title}>Your sleep. Your sounds. Your choice.</Text>
-        <Text style={styles.body}>DeepSleep analyses overnight sounds during a session you start. It can help identify possible snoring events, but it does not diagnose a medical condition or measure clinical sleep stages.</Text>
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Before continuing</Text>
+        <Text style={[styles.eyebrow, { color: colors.accent }]}>DEEPSLEEP · PHASE 1</Text>
+        <Text style={[styles.title, { color: colors.text }]}>Your sleep. Your sounds. Your choice.</Text>
+        <Text style={[styles.body, { color: colors.muted }]}>DeepSleep analyses overnight sounds during a session you start. It can help identify possible snoring events, but it does not diagnose a medical condition or measure clinical sleep stages.</Text>
+        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <Text style={[styles.cardTitle, { color: colors.text }]}>Before continuing</Text>
           <Text style={styles.body}>• Audio may include voices and sounds from people nearby. Only record where you have the right to do so.</Text>
           <Text style={styles.body}>• Phase 1 is designed for on-device processing. It does not upload raw recordings or use them for advertising, research or model training.</Text>
           <Text style={styles.body}>• You control when a session starts and stops. Your phone will separately request microphone permission.</Text>
@@ -37,13 +39,13 @@ export default function ConsentScreen() {
         </View>
         <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: accepted }} onPress={() => setAccepted((value) => !value)} style={styles.choice}>
           <View style={[styles.check, accepted && styles.checked]}>{accepted ? <Text style={styles.tick}>✓</Text> : null}</View>
-          <Text style={styles.choiceText}>I understand and agree to overnight sound analysis on this device.</Text>
+          <Text style={[styles.choiceText, { color: colors.text }]}>I understand and agree to overnight sound analysis on this device.</Text>
         </Pressable>
         {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
         <Pressable disabled={!accepted || saving} accessibilityRole="button" onPress={() => void continueToSession()} style={[styles.button, (!accepted || saving) && styles.disabled]}>
           <Text style={styles.buttonText}>{saving ? 'Saving securely…' : 'Continue'}</Text>
         </Pressable>
-        <Text style={styles.note}>This consent is separate from the Terms of Service and operating-system microphone permission. The recording feature is not yet enabled in this development build.</Text>
+        <Text style={[styles.note, { color: colors.subtle }]}>This consent is separate from the Terms of Service and operating-system microphone permission. The recording feature is not yet enabled in this development build.</Text>
       </ScrollView>
     </SafeAreaView>
   );
