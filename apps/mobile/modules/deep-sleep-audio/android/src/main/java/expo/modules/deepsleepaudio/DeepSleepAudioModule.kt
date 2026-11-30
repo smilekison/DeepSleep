@@ -27,6 +27,7 @@ class DeepSleepAudioModule : Module() {
         putExtra(DeepSleepAudioService.EXTRA_CONSENT_VERSION, consentVersion)
       }
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(intent) else context.startService(intent)
+      awaitServiceState("recording")
     }
 
     AsyncFunction("pause") {

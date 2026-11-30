@@ -36,6 +36,8 @@ class DeepSleepAudioService : Service() {
   @Volatile private var running = false
   @Volatile private var paused = false
   @Volatile private var stopRequested = false
+  @Volatile private var writeFailure: String? = null
+  @Volatile private var firstChunkCommittedAtUtc: String? = null
   @Volatile private var recorder: AudioRecord? = null
   @Volatile private var worker: Thread? = null
   private var sessionId: String? = null
@@ -77,6 +79,8 @@ class DeepSleepAudioService : Service() {
     running = true
     paused = false
     stopRequested = false
+    writeFailure = null
+    firstChunkCommittedAtUtc = null
     persist("preparing", null)
     try {
       startAsForeground()
@@ -183,6 +187,7 @@ class DeepSleepAudioService : Service() {
     val encrypted = cipher.doFinal(buffer, 0, length)
     val target = File(directory, "chunk-%06d.dsa".format(chunkIndex))
     val temporary = File(directory, target.name + ".tmp")
+    if (target.exists() || temporary.exists()) throw IllegalStateException("Refusing to overwrite an existing encrypted chunk.")
     FileOutputStream(temporary).use { output ->
       output.write(MAGIC)
       output.write(nonce)
@@ -196,6 +201,7 @@ class DeepSleepAudioService : Service() {
     val seconds = length.toLong() / (SAMPLE_RATE * 2L)
     appendManifest(target.name, seconds, length)
     capturedSeconds += seconds
+    if (firstChunkCommittedAtUtc == null) firstChunkCommittedAtUtc = Instant.now().toString()
     chunkIndex += 1
     persist(if (paused) "paused" else "recording", null)
   }
@@ -270,7 +276,9 @@ class DeepSleepAudioService : Service() {
     paused = false
     try { recorder?.stop() } catch (_: Throwable) { }
     worker?.join(10_000)
-    if (worker?.isAlive == true) {
+    if (writeFailure != null) {
+      persist("failed", writeFailure)
+    } else if (worker?.isAlive == true) {
       persist("interrupted", "The audio writer did not finish before the stop deadline.")
     } else {
       worker = null
@@ -283,9 +291,10 @@ class DeepSleepAudioService : Service() {
   private fun persist(status: String, reason: String?) {
     prefs.edit()
       .putString("status", status)
+      .putString("lastCommittedAudioAtUtc", if (chunkIndex > 0) Instant.now().toString() else null)
       .putString("sessionId", sessionId)
       .putString("startedAtUtc", startedAtUtc)
-      .putString("lastCommittedAudioAtUtc", if (chunkIndex > 0) Instant.now().toString() else null)
+      .putString("lastCommittedAudioAtUtc", if (chunkIndex > 0) prefs.getString("lastCommittedAudioAtUtc", null) else null)
       .putLong("capturedSeconds", capturedSeconds)
       .putInt("gapCount", gapCount)
       .putString("reason", reason)
