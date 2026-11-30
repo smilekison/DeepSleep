@@ -1,0 +1,16 @@
+node_modules/
+.env
+.env.*
+!.env.example
+ios/Pods/
+ios/build/
+android/.gradle/
+android/build/
+android/app/build/
+coverage/
+.DS_Store
+*.keystore
+*.jks
+*.p8
+*.p12
+*.mobileprovision
