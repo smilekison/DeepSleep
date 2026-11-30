@@ -16,6 +16,7 @@ function FeatureCard({ feature }: { feature: (typeof phaseOneFeatures)[number] }
   return <article className="rounded-2xl border border-[var(--line)] bg-white p-5 transition hover:shadow-sm sm:p-6">
     <div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h2 className="font-semibold text-[#20342a]">{feature.name}</h2><span className="rounded-md bg-[#f3f6f4] px-2 py-1 text-[9px] font-bold tracking-wider text-[#738178]">{feature.priority}</span></div><p className="mt-2 text-sm leading-6 text-[var(--muted)]">{feature.description}</p></div><StatusPill status={feature.status} /></div>
     <div className="mt-4 flex flex-wrap items-start justify-between gap-2 border-t border-[var(--line)] pt-3"><p className="max-w-3xl text-xs leading-5 text-[#84918a]"><strong className="font-semibold text-[#66766d]">Evidence: </strong>{feature.evidence}</p><span className="shrink-0 text-[10px] font-semibold uppercase tracking-wider text-[#8b9891]">{feature.category}</span></div>
+    {feature.evidenceLinks?.length ? <div className="mt-3 flex flex-wrap gap-3">{feature.evidenceLinks.map((link) => <a key={link.href} href={link.href} target="_blank" rel="noreferrer" className="text-xs font-semibold text-[var(--green)] underline-offset-4 hover:underline">{link.label} ↗</a>)}</div> : null}
   </article>;
 }
 
