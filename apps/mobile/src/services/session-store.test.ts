@@ -7,10 +7,10 @@ jest.mock('./recording-files', () => ({ deleteRecordingFile: jest.fn(async () =>
 
 jest.mock('expo-sqlite', () => ({
   openDatabaseAsync: jest.fn(async () => ({
-    execAsync: jest.fn(async () => undefined),
-    runAsync: jest.fn(async () => ({ changes: 1 })),
-    getFirstAsync: jest.fn(async () => null),
-    getAllAsync: jest.fn(async () => []),
+    execAsync: jest.fn(async (_sql: string) => undefined),
+    runAsync: jest.fn(async (_sql: string, ..._params: (string | number | null)[]) => ({ changes: 1 })),
+    getFirstAsync: jest.fn(async <T>(_sql: string, ..._params: (string | number | null)[]): Promise<T | null> => null),
+    getAllAsync: jest.fn(async <T>(_sql: string, ..._params: (string | number | null)[]): Promise<T[]> => []),
   })),
 }));
 
