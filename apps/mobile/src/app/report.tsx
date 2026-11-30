@@ -1,20 +1,22 @@
 import { SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useAppTheme } from '@/theme/use-app-theme';
 
 export default function ReportScreen() {
+  const { colors } = useAppTheme();
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}>
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.eyebrow}>MORNING SUMMARY · PREVIEW</Text>
-        <Text style={styles.title}>Your night, clearly explained.</Text>
-        <Text style={styles.body}>This is the intended report structure. Values remain empty until real capture and event data are available.</Text>
+        <Text style={[styles.eyebrow, { color: colors.accent }]}>MORNING SUMMARY · PREVIEW</Text>
+        <Text style={[styles.title, { color: colors.text }]}>Your night, clearly explained.</Text>
+        <Text style={[styles.body, { color: colors.muted }]}>This is the intended report structure. Values remain empty until real capture and event data are available.</Text>
         <View style={styles.grid}>
           <Metric label="Recording time" value="—" />
           <Metric label="Captured audio" value="—" />
           <Metric label="Capture gaps" value="—" />
           <Metric label="Snoring candidates" value="—" />
         </View>
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Sound timeline</Text>
+        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <Text style={[styles.cardTitle, { color: colors.text }]}>Sound timeline</Text>
           <Text style={styles.body}>Event timestamps, confidence, review state and optional clips will be listed here. Recording time will never be labelled as total sleep time.</Text>
         </View>
       </ScrollView>
@@ -23,7 +25,7 @@ export default function ReportScreen() {
 }
 
 function Metric({ label, value }: { label: string; value: string }) {
-  return <View style={styles.metric}><Text style={styles.metricLabel}>{label}</Text><Text style={styles.metricValue}>{value}</Text></View>;
+  return <View style={[styles.metric, { backgroundColor: colors.surface, borderColor: colors.border }]}><Text style={[styles.metricLabel, { color: colors.subtle }]}>{label}</Text><Text style={[styles.metricValue, { color: colors.text }]}>{value}</Text></View>;
 }
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: '#F5F7F6' },

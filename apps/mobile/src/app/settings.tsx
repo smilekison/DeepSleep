@@ -17,11 +17,13 @@ import {
 } from '@deepsleep/domain';
 import { loadPreferences, savePreferences } from '@/services/preferences';
 import { syncLocalNotifications } from '@/services/local-notifications';
+import { useAppTheme } from '@/theme/use-app-theme';
 
 const retentionOptions = [0, 1, 3, 7, 14, 30] as const;
 const clipRetentionOptions = [1, 3, 7, 14, 30] as const;
 
 export default function SettingsScreen() {
+  const { colors } = useAppTheme();
   const [preferences, setPreferences] = useState<DeepSleepPreferences>(DEFAULT_PREFERENCES);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -79,8 +81,8 @@ export default function SettingsScreen() {
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.safe}>
-        <View style={styles.loading}><ActivityIndicator color="#245A48" /><Text style={styles.body}>Loading your settings…</Text></View>
+      <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}>
+        <View style={[styles.loading, { backgroundColor: colors.background }]}><ActivityIndicator color="#245A48" /><Text style={[styles.body, { color: colors.muted }]}>Loading your settings…</Text></View>
       </SafeAreaView>
     );
   }
@@ -88,23 +90,23 @@ export default function SettingsScreen() {
   return (
     <SafeAreaView style={styles.safe}>
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.eyebrow}>YOUR CONTROL</Text>
-        <Text style={styles.title}>Privacy & settings</Text>
+        <Text style={[styles.eyebrow, { color: colors.accent }]}>YOUR CONTROL</Text>
+        <Text style={[styles.title, { color: colors.text }]}>Privacy & settings</Text>
         <Text style={styles.body}>These preferences are stored locally on this device. No account or analytics are used.</Text>
 
         <Section title="Recording preferences" description="These values are saved now and will be enforced by the native recorder as that feature is completed.">
           <View style={styles.row}>
             <View style={styles.flex}>
-              <Text style={styles.rowTitle}>Maximum session duration</Text>
-              <Text style={styles.helper}>Choose a limit from 1 to 12 hours</Text>
+              <Text style={[styles.rowTitle, { color: colors.text }]}>Maximum session duration</Text>
+              <Text style={[styles.helper, { color: colors.muted }]}>Choose a limit from 1 to 12 hours</Text>
             </View>
             <View style={styles.stepper}>
-              <Pressable accessibilityRole="button" accessibilityLabel="Decrease maximum duration" onPress={() => setPreferences((current) => ({ ...current, maxSessionDurationHours: Math.max(1, current.maxSessionDurationHours - 1) }))} style={styles.stepButton}><Text style={styles.stepText}>−</Text></Pressable>
-              <Text style={styles.stepValue}>{preferences.maxSessionDurationHours}h</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel="Decrease maximum duration" onPress={() => setPreferences((current) => ({ ...current, maxSessionDurationHours: Math.max(1, current.maxSessionDurationHours - 1) }))} style={[styles.stepButton, { backgroundColor: colors.accentSoft }]}><Text style={[styles.stepText, { color: colors.accent }]}>−</Text></Pressable>
+              <Text style={[styles.stepValue, { color: colors.text }]}>{preferences.maxSessionDurationHours}h</Text>
               <Pressable accessibilityRole="button" accessibilityLabel="Increase maximum duration" onPress={() => setPreferences((current) => ({ ...current, maxSessionDurationHours: Math.min(12, current.maxSessionDurationHours + 1) }))} style={styles.stepButton}><Text style={styles.stepText}>+</Text></Pressable>
             </View>
           </View>
-          <View style={styles.separator} />
+          <View style={[styles.separator, { backgroundColor: colors.border }]} />
           <Text style={styles.rowTitle}>Raw audio retention</Text>
           <Text style={styles.helper}>Zero days means process-only retention. Longer retention will require encrypted local storage.</Text>
           <View style={styles.chips}>
@@ -118,7 +120,7 @@ export default function SettingsScreen() {
               {clipRetentionOptions.map((days) => <Choice key={days} selected={preferences.clipRetentionDays === days} label={`${days} days`} onPress={() => setPreferences((current) => ({ ...current, clipRetentionDays: days }))} />)}
             </View>
           </> : null}
-          <Text style={styles.footnote}>Audio capture and encrypted segment storage are not active in this build. These retention settings are persisted but are not yet applied to recorded files.</Text>
+          <Text style={[styles.footnote, { color: colors.warning }]}>Audio capture and encrypted segment storage are not active in this build. These retention settings are persisted but are not yet applied to recorded files.</Text>
         </Section>
 
         <Section title="Local notifications" description="Reminders are private, local notifications. They never contain detected sound labels.">
@@ -132,7 +134,7 @@ export default function SettingsScreen() {
         <Section title="Appearance & history" description="The initial experience follows your device settings.">
           <View style={styles.row}>
             <View style={styles.flex}><Text style={styles.rowTitle}>Appearance</Text><Text style={styles.helper}>Automatic light / dark mode</Text></View>
-            <Text style={styles.value}>System</Text>
+            <Text style={[styles.value, { color: colors.accent }]}>System</Text>
           </View>
           <View style={styles.separator} />
           <View style={styles.row}>
@@ -150,22 +152,24 @@ export default function SettingsScreen() {
         <Pressable accessibilityRole="button" disabled={saving} onPress={() => void save()} style={[styles.saveButton, saving && styles.disabled]}>
           <Text style={styles.saveText}>{saving ? 'Saving securely…' : 'Save preferences'}</Text>
         </Pressable>
-        <Link href="/consent" style={styles.link}>Review recording disclosure</Link>
-        <Text style={styles.note}>Recording consent, microphone permission, optional clip saving and retention are separate choices. Scheduled recording and verified data deletion will be enabled only after their native services are implemented.</Text>
+        <Link href="/consent" style={[styles.link, { color: colors.accent }]}>Review recording disclosure</Link>
+        <Text style={[styles.note, { color: colors.subtle }]}>Recording consent, microphone permission, optional clip saving and retention are separate choices. Scheduled recording and verified data deletion will be enabled only after their native services are implemented.</Text>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
 function Section({ title, description, children }: { title: string; description: string; children: ReactNode }) {
-  return <View style={styles.section}>
-    <Text style={styles.sectionTitle}>{title}</Text>
+  const { colors } = useAppTheme();
+  return <View style={[styles.section, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+    <Text style={[styles.sectionTitle, { color: colors.text }]}>{title}</Text>
     <Text style={styles.helper}>{description}</Text>
     <View style={styles.sectionContent}>{children}</View>
   </View>;
 }
 
 function ToggleRow({ title, description, value, onChange }: { title: string; description: string; value: boolean; onChange: (value: boolean) => void }) {
+  const { colors } = useAppTheme();
   return <View style={styles.row}>
     <View style={styles.flex}><Text style={styles.rowTitle}>{title}</Text><Text style={styles.helper}>{description}</Text></View>
     <Switch accessibilityLabel={title} value={value} onValueChange={onChange} trackColor={{ false: '#D9E1DC', true: '#91B6A2' }} thumbColor={value ? '#245A48' : '#FFFFFF'} />
@@ -173,15 +177,17 @@ function ToggleRow({ title, description, value, onChange }: { title: string; des
 }
 
 function TimeField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+  const { colors } = useAppTheme();
   return <View style={styles.timeRow}>
     <Text style={styles.helper}>{label} (24-hour)</Text>
-    <TextInput accessibilityLabel={label} value={value} onChangeText={onChange} keyboardType="numbers-and-punctuation" maxLength={5} placeholder="07:00" style={styles.timeInput} />
+    <TextInput accessibilityLabel={label} value={value} onChangeText={onChange} keyboardType="numbers-and-punctuation" maxLength={5} placeholder="07:00" style={[styles.timeInput, { backgroundColor: colors.input, borderColor: colors.border, color: colors.text }]} />
   </View>;
 }
 
 function Choice({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
-  return <Pressable accessibilityRole="button" accessibilityState={{ selected }} onPress={onPress} style={[styles.choice, selected && styles.choiceSelected]}>
-    <Text style={[styles.choiceText, selected && styles.choiceTextSelected]}>{label}</Text>
+  const { colors } = useAppTheme();
+  return <Pressable accessibilityRole="button" accessibilityState={{ selected }} onPress={onPress} style={[styles.choice, { borderColor: colors.border }, selected && { backgroundColor: colors.accentSoft, borderColor: colors.accent }]}>
+    <Text style={[styles.choiceText, { color: selected ? colors.accent : colors.muted }]}>{label}</Text>
   </Pressable>;
 }
 

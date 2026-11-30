@@ -2,8 +2,10 @@ import { useState } from 'react';
 import { Link } from 'expo-router';
 import { Pressable, SafeAreaView, StyleSheet, Text, View } from 'react-native';
 import { useRecordingSession } from '@/features/sessions/use-recording-session';
+import { useAppTheme } from '@/theme/use-app-theme';
 
 export default function SessionScreen() {
+  const { colors } = useAppTheme();
   const { snapshot, busy, start, pause, resume, stop } = useRecordingSession();
   const [error, setError] = useState<string | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
@@ -22,25 +24,25 @@ export default function SessionScreen() {
     : () => void runAction(start);
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}>
       <View style={styles.content}>
-        <Text style={styles.eyebrow}>TONIGHT</Text>
-        <Text style={styles.title}>Ready when you are.</Text>
-        <Text style={styles.body}>Your overnight session remains under your control. The native platform service must report durable recording state before any capture can begin.</Text>
-        <View style={styles.card}>
-          <Text style={styles.label}>RECORDER STATUS</Text>
-          <Text style={styles.status}>{snapshot.status.replace('-', ' ').toUpperCase()}</Text>
+        <Text style={[styles.eyebrow, { color: colors.accent }]}>TONIGHT</Text>
+        <Text style={[styles.title, { color: colors.text }]}>Ready when you are.</Text>
+        <Text style={[styles.body, { color: colors.muted }]}>Your overnight session remains under your control. The native platform service must report durable recording state before any capture can begin.</Text>
+        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <Text style={[styles.label, { color: colors.subtle }]}>RECORDER STATUS</Text>
+          <Text style={[styles.status, { color: colors.accent }]}>{snapshot.status.replace('-', ' ').toUpperCase()}</Text>
           <Text style={styles.body}>{snapshot.reason ?? 'Native recorder status will be shown here.'}</Text>
-          {snapshot.gapCount > 0 ? <Text style={styles.warning}>{snapshot.gapCount} capture gap(s) detected. These will be shown in your report.</Text> : null}
+          {snapshot.gapCount > 0 ? <Text style={[styles.warning, { color: colors.warning }]}>{snapshot.gapCount} capture gap(s) detected. These will be shown in your report.</Text> : null}
           <Pressable disabled={busy || actionBusy || unavailable} accessibilityRole="button" onPress={action} style={[styles.button, (busy || actionBusy || unavailable) && styles.disabled]}>
             <Text style={styles.buttonText}>{actionBusy ? 'Please wait…' : snapshot.status === 'recording' ? 'Pause session' : snapshot.status === 'paused' ? 'Resume session' : unavailable ? 'Recorder not installed' : 'Start session'}</Text>
           </Pressable>
           {snapshot.status === 'recording' || snapshot.status === 'paused' ? (
             <Pressable disabled={busy || actionBusy} accessibilityRole="button" onPress={() => void runAction(stop)} style={styles.stopButton}><Text style={styles.stopText}>Stop and finalise</Text></Pressable>
           ) : null}
-          {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
+          {error ? <Text accessibilityRole="alert" style={[styles.error, { color: colors.danger }]}>{error}</Text> : null}
         </View>
-        <Link href="/settings" style={styles.link}>Privacy and settings</Link>
+        <Link href="/settings" style={[styles.link, { color: colors.accent }]}>Privacy and settings</Link>
         <Link href="/report" style={styles.link}>Example report layout</Link>
       </View>
     </SafeAreaView>
