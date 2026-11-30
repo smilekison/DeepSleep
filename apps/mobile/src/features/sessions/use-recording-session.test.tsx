@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, renderHook } from '@testing-library/react-native';
+import { act, renderHook, type RenderHookResult } from '@testing-library/react-native';
 import { AudioModule, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
 import { RecordingProvider, useRecordingSession } from './recording-provider';
 import type { RecordingContextValue } from './recording-provider';
@@ -37,7 +37,7 @@ jest.mock('@/services/recording-consent', () => ({
 const wrapper = ({ children }: { children: React.ReactNode }) => <RecordingProvider>{children}</RecordingProvider>;
 
 async function mountRecordingHook() {
-  let mounted: Awaited<ReturnType<typeof renderHook<typeof useRecordingSession>>> | undefined;
+  let mounted: RenderHookResult<RecordingContextValue, unknown> | undefined;
   await act(async () => {
     mounted = await renderHook<RecordingContextValue, unknown>(() => useRecordingSession(), { wrapper });
   });
