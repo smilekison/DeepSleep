@@ -1,9 +1,10 @@
 import { NativeEventEmitter, NativeModules, Platform } from 'react-native';
 import type { AudioCapture, CaptureSnapshot } from './audioCapture';
+import { assertRecordingConsent, type RecordingConsent } from '../../domain/privacy/consent';
 
 interface NativeCaptureModule {
   getSnapshot(): Promise<CaptureSnapshot>;
-  start(sessionId: string): Promise<void>;
+  start(sessionId: string, consentVersion: string): Promise<void>;
   pause(): Promise<void>;
   resume(): Promise<void>;
   stop(): Promise<void>;
@@ -29,9 +30,10 @@ export const nativeAudioCapture: AudioCapture = {
     }
     return nativeModule.getSnapshot();
   },
-  async start(sessionId) {
+  async start(sessionId, consent: RecordingConsent) {
+    assertRecordingConsent(consent);
     if (!nativeModule) throw new Error('Native audio capture is not available in this build.');
-    await nativeModule.start(sessionId);
+    await nativeModule.start(sessionId, consent.consentVersion);
   },
   async pause() {
     if (!nativeModule) throw new Error('Native audio capture is not available in this build.');
