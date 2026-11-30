@@ -43,7 +43,8 @@ export const phaseOneFeatures: PhaseOneFeature[] = [
   { id: 'localisation-ready', name: 'Localisation-ready English UI', description: 'English-first string catalogue with locale-aware formatting.', category: 'Quality', status: 'not-started', evidence: 'English UI exists; string extraction and locale-aware formatting are incomplete.', priority: 'P1' },
   { id: 'configurable-retention', name: 'User-configurable audio retention', description: 'Independent raw-audio and saved-clip retention settings with verified cleanup.', category: 'Privacy', status: 'not-started', evidence: 'Policy helpers exist; settings, cleanup worker and deletion verification remain.', priority: 'P0' },
   { id: 'offline-exports', name: 'Offline-only core and exports', description: 'Capture, inference, reports and exports work without network access.', category: 'Reliability', status: 'needs-validation', evidence: 'No backend planned; runtime offline and export tests are pending.', priority: 'P0' },
-];
+  { id: 'local-preferences', name: 'Validated local preferences', description: 'Encrypted local settings for duration, retention, schedule, notifications and appearance.', category: 'Settings', status: 'in-progress', evidence: 'Domain validation and SecureStore persistence are implemented; user-facing controls and schedulers remain.', priority: 'P0' },
+]; 
 
 export const releaseGates = [
   { id: 'capture', name: 'Capture reliability', description: 'Locked-screen overnight capture and explicit gap reporting.', status: 'not-started' as Status },
