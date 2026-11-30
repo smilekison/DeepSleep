@@ -3,7 +3,7 @@ import { ArrowUpRight, AudioLines, BatteryCharging, ShieldCheck, Smartphone } fr
 import { PageHeading } from '@/components/ui/page-heading';
 import { StatCard } from '@/components/dashboard/stat-card';
 import { ProgressBar } from '@/components/ui/progress-bar';
-import { getFeatureSummary, phaseOneFeatures, releaseGates } from '@/features/progress/data';
+import { androidBuildSnapshot, deliveryMilestones, getFeatureSummary, phaseOneFeatures, releaseGates } from '@/features/progress/data';
 import { StatusPill } from '@/components/ui/status-pill';
 
 export const metadata: Metadata = { title: 'Overview' };
@@ -18,6 +18,19 @@ export default function OverviewPage() {
       <StatCard icon={ShieldCheck} label="Privacy posture" value="Local-first" hint="Encryption and deletion are tracked separately" tone="green" />
       <StatCard icon={BatteryCharging} label="P0 completion" value={`${critical.percent}%`} hint={`${critical.complete} of ${critical.total} critical items complete`} tone="amber" />
       <StatCard icon={Smartphone} label="Platform sequence" value="Android → iOS" hint="Real handset validation required" />
+    </section>
+
+    <section className="grid gap-5 xl:grid-cols-[1.2fr_1fr]">
+      <div className="rounded-3xl border border-[var(--line)] bg-white p-6 shadow-sm sm:p-7">
+        <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-bold tracking-[.18em] text-[var(--muted)]">LATEST COMMITTED WORK</p><h2 className="mt-2 text-xl font-semibold">Implementation milestones</h2></div><span className="rounded-full bg-[#edf5ef] px-3 py-1 text-xs font-semibold text-[#426b55]">{deliveryMilestones.length} committed increments</span></div>
+        <div className="mt-5 space-y-4">{deliveryMilestones.map((milestone) => <div key={milestone.id} className="border-b border-[var(--line)] pb-4 last:border-0 last:pb-0"><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">{milestone.title}</h3><a href={`https://github.com/smilekison/DeepSleep/commit/${milestone.commit}`} target="_blank" rel="noreferrer" className="text-xs font-semibold text-[var(--green)] underline-offset-4 hover:underline">View commit ↗</a></div><p className="mt-1 text-xs leading-5 text-[var(--muted)]">{milestone.detail}</p></div>)}</div>
+      </div>
+      <div className="rounded-3xl border border-[#eadfc9] bg-[#fff9ef] p-6 shadow-sm sm:p-7">
+        <div className="flex items-center justify-between gap-3"><p className="text-xs font-bold tracking-[.18em] text-[#8b744c]">ANDROID APK STATUS</p><StatusPill status={androidBuildSnapshot.status} /></div>
+        <h2 className="mt-2 text-xl font-semibold text-[#4d412e]">Not yet verified on current main</h2>
+        <p className="mt-3 text-sm leading-6 text-[#76674d]">{androidBuildSnapshot.message}</p>
+        <div className="mt-5 flex flex-wrap gap-4"><a href={androidBuildSnapshot.workflowUrl} target="_blank" rel="noreferrer" className="text-sm font-semibold text-[var(--green)] underline-offset-4 hover:underline">Open APK workflow ↗</a><a href={androidBuildSnapshot.previousRunUrl} target="_blank" rel="noreferrer" className="text-sm font-semibold text-[#8b744c] underline-offset-4 hover:underline">Inspect previous failure ↗</a></div>
+      </div>
     </section>
     <section className="grid gap-5 xl:grid-cols-[1.5fr_1fr]">
       <div className="rounded-3xl border border-[var(--line)] bg-white p-6 shadow-sm sm:p-8">
