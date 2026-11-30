@@ -17,8 +17,6 @@ import android.os.Process
 import androidx.core.app.NotificationCompat
 import java.io.File
 import java.io.FileOutputStream
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import java.security.KeyStore
 import java.time.Instant
 import javax.crypto.Cipher
@@ -201,6 +199,9 @@ class DeepSleepAudioService : Service() {
     cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey(), GCMParameterSpec(128, nonce))
     cipher.updateAAD("$id:$chunkIndex".toByteArray(Charsets.UTF_8))
     val encrypted = cipher.doFinal(buffer, 0, length)
+    if (chunkIndex > 0 && firstChunkCommittedAtUtc == null) {
+      throw IllegalStateException("Capture metadata is missing its first committed chunk time.")
+    }
     val target = File(directory, "chunk-%06d.dsa".format(chunkIndex))
     val temporary = File(directory, target.name + ".tmp")
     if (target.exists() || temporary.exists()) throw IllegalStateException("Refusing to overwrite an existing encrypted chunk.")
@@ -215,9 +216,9 @@ class DeepSleepAudioService : Service() {
       throw IllegalStateException("Unable to commit an encrypted audio chunk.")
     }
     val seconds = length.toLong() / (SAMPLE_RATE * 2L)
-    appendManifest(target.name, seconds, length)
-    capturedSeconds += seconds
     val committedAtUtc = Instant.now().toString()
+    appendManifest(target.name, seconds, length, committedAtUtc)
+    capturedSeconds += seconds
     firstChunkCommittedAtUtc = firstChunkCommittedAtUtc ?: committedAtUtc
     chunkIndex += 1
     prefs.edit().putString("lastCommittedAudioAtUtc", committedAtUtc).apply()
@@ -239,12 +240,12 @@ class DeepSleepAudioService : Service() {
     return generator.generateKey()
   }
 
-  private fun appendManifest(fileName: String, seconds: Long, bytes: Int) {
+  private fun appendManifest(fileName: String, seconds: Long, bytes: Int, committedAtUtc: String) {
     val directory = File(filesDir, "sleep-audio/$sessionId")
     val manifest = File(directory, "manifest.json")
     val entries = if (manifest.exists()) JSONArray(manifest.readText()) else JSONArray()
     entries.put(JSONObject().put("file", fileName).put("seconds", seconds).put("bytes", bytes)
-      .put("committedAtUtc", Instant.now().toString()).put("format", "pcm_s16le_16000_mono_aesgcm_v1"))
+      .put("committedAtUtc", committedAtUtc).put("format", "pcm_s16le_16000_mono_aesgcm_v1"))
     val temporary = File(directory, "manifest.json.tmp")
     FileOutputStream(temporary).use { output ->
       output.write(entries.toString().toByteArray(Charsets.UTF_8))
@@ -285,7 +286,7 @@ class DeepSleepAudioService : Service() {
 
   private fun stopCapture() {
     val currentStatus = prefs.getString("status", null)
-    if (!running && currentStatus != "paused") {
+    if (!running && currentStatus != "paused" && currentStatus != "preparing" && currentStatus != "finalising") {
       stopForeground(STOP_FOREGROUND_REMOVE)
       stopSelf()
       return
