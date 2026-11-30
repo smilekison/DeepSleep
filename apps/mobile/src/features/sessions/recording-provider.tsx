@@ -7,6 +7,7 @@ import {
 } from 'expo-audio';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { loadLatestSession, saveSessionRecord } from '@/services/session-store';
+import { withdrawRecordingConsent } from '@/services/recording-consent';
 import { loadPreferences } from '@/services/preferences';
 import type { ReactNode } from 'react';
 import { hasCurrentRecordingConsent } from '@/services/recording-consent';
@@ -34,6 +35,7 @@ interface RecordingContextValue {
   pause: () => Promise<void>;
   resume: () => Promise<void>;
   stop: () => Promise<void>;
+  withdrawConsent: () => Promise<void>;
   preferences: RecordingPreferences;
   updateRecordingPreferences: (next: RecordingPreferences) => void;
 }
@@ -91,6 +93,16 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
     });
     return () => { active = false; };
   }, []);
+
+  const withdrawConsent = useCallback(async () => {
+    if (autoStopRef.current) clearTimeout(autoStopRef.current);
+    // Persist the withdrawal before touching the microphone so a crash cannot
+    // leave the session authorised by stale consent.
+    await withdrawRecordingConsent(new Date().toISOString());
+    if (snapshot.status === 'recording' || snapshot.status === 'paused' || snapshot.status === 'interrupted') {
+      await stop();
+    }
+  }, [snapshot.status, stop]);
 
   const clearAutoStop = useCallback(() => {
     if (autoStopRef.current) clearTimeout(autoStopRef.current);
@@ -230,10 +242,10 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
         ? Math.max(snapshot.durationSeconds, Math.round(recorderState.durationMillis / 1000))
         : snapshot.durationSeconds,
     },
-    busy, start, pause, resume, stop,
+    busy, start, pause, resume, stop, withdrawConsent,
     preferences,
     updateRecordingPreferences,
-  } as RecordingContextValue), [snapshot, recorderState.durationMillis, busy, start, pause, resume, stop, preferences, updateRecordingPreferences]);
+  } as RecordingContextValue), [snapshot, recorderState.durationMillis, busy, start, pause, resume, stop, withdrawConsent, preferences, updateRecordingPreferences]);
 
   return <RecordingContext.Provider value={value}>{children}</RecordingContext.Provider>;
 }
