@@ -56,7 +56,7 @@ describe('local notification reconciliation', () => {
     expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(2);
     expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledWith(expect.objectContaining({
       content: expect.objectContaining({ data: { deepsleepOwned: true, kind: 'session-reminder' } }),
-      trigger: { type: 'daily', hour: 21, minute: 30 },
+      trigger: expect.objectContaining({ type: 'daily', hour: 21, minute: 30, channelId: 'deepsleep-reminders' }),
     }));
   });
 
