@@ -70,7 +70,9 @@ describe('recording provider', () => {
 
   it('does not record without current in-app consent', async () => {
     (hasCurrentRecordingConsent as jest.Mock).mockResolvedValue(false);
-    const { result } = await renderHook(() => useRecordingSession(), { wrapper });
+    let hookResult: Awaited<ReturnType<typeof renderHook>>;
+    await act(async () => { hookResult = await renderHook(() => useRecordingSession(), { wrapper }); });
+    const { result } = hookResult!;
     await act(async () => {
       await expect(result.current.start()).rejects.toThrow('Recording consent is required.');
     });
@@ -80,7 +82,9 @@ describe('recording provider', () => {
   it('does not record when microphone permission is denied', async () => {
     (AudioModule.getRecordingPermissionsAsync as jest.Mock).mockResolvedValue({ granted: false });
     (AudioModule.requestRecordingPermissionsAsync as jest.Mock).mockResolvedValue({ granted: false });
-    const { result } = await renderHook(() => useRecordingSession(), { wrapper });
+    let hookResult: Awaited<ReturnType<typeof renderHook>>;
+    await act(async () => { hookResult = await renderHook(() => useRecordingSession(), { wrapper }); });
+    const { result } = hookResult!;
     await act(async () => {
       await expect(result.current.start()).rejects.toThrow('Microphone permission is required');
     });
@@ -88,7 +92,9 @@ describe('recording provider', () => {
   });
 
   it('pauses and resumes only after rechecking consent and permission', async () => {
-    const { result } = await renderHook(() => useRecordingSession(), { wrapper });
+    let hookResult: Awaited<ReturnType<typeof renderHook>>;
+    await act(async () => { hookResult = await renderHook(() => useRecordingSession(), { wrapper }); });
+    const { result } = hookResult!;
     await act(async () => { await result.current.start(); await result.current.pause(); });
     expect(result.current.snapshot.status).toBe('paused');
     await act(async () => { await result.current.resume(); });
@@ -97,7 +103,9 @@ describe('recording provider', () => {
   });
 
   it('refuses to resume when microphone permission was revoked', async () => {
-    const { result } = await renderHook(() => useRecordingSession(), { wrapper });
+    let hookResult: Awaited<ReturnType<typeof renderHook>>;
+    await act(async () => { hookResult = await renderHook(() => useRecordingSession(), { wrapper }); });
+    const { result } = hookResult!;
     await act(async () => { await result.current.start(); await result.current.pause(); });
     (AudioModule.getRecordingPermissionsAsync as jest.Mock).mockResolvedValue({ granted: false });
     await act(async () => {
@@ -107,7 +115,9 @@ describe('recording provider', () => {
   });
 
   it('stops and persists the recording URI on the device', async () => {
-    const { result } = await renderHook(() => useRecordingSession(), { wrapper });
+    let hookResult: Awaited<ReturnType<typeof renderHook>>;
+    await act(async () => { hookResult = await renderHook(() => useRecordingSession(), { wrapper }); });
+    const { result } = hookResult!;
     await act(async () => { await result.current.start(); await result.current.stop(); });
     expect(mockRecorder.stop).toHaveBeenCalledTimes(1);
     expect(result.current.snapshot.status).toBe('completed');
@@ -116,7 +126,9 @@ describe('recording provider', () => {
   });
 
   it('automatically stops after the configured maximum duration', async () => {
-    const { result } = await renderHook(() => useRecordingSession(), { wrapper });
+    let hookResult: Awaited<ReturnType<typeof renderHook>>;
+    await act(async () => { hookResult = await renderHook(() => useRecordingSession(), { wrapper }); });
+    const { result } = hookResult!;
     act(() => result.current.updateRecordingPreferences({ maxSessionDurationHours: 1 }));
     await act(async () => { await result.current.start(); });
     await act(async () => { jest.advanceTimersByTime(60 * 60 * 1000); });
@@ -125,7 +137,9 @@ describe('recording provider', () => {
   });
 
   it('withdraws consent and stops an active recording', async () => {
-    const { result } = await renderHook(() => useRecordingSession(), { wrapper });
+    let hookResult: Awaited<ReturnType<typeof renderHook>>;
+    await act(async () => { hookResult = await renderHook(() => useRecordingSession(), { wrapper }); });
+    const { result } = hookResult!;
     await act(async () => { await result.current.start(); });
     await act(async () => { await result.current.withdrawConsent(); });
     expect(result.current.snapshot.status).toBe('completed');
@@ -134,7 +148,9 @@ describe('recording provider', () => {
   });
 
   it('clamps the maximum duration to one through twelve hours', async () => {
-    const { result } = await renderHook(() => useRecordingSession(), { wrapper });
+    let hookResult: Awaited<ReturnType<typeof renderHook>>;
+    await act(async () => { hookResult = await renderHook(() => useRecordingSession(), { wrapper }); });
+    const { result } = hookResult!;
     act(() => result.current.updateRecordingPreferences({ maxSessionDurationHours: 48 }));
     expect(result.current.preferences.maxSessionDurationHours).toBe(12);
   });
