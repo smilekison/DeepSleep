@@ -52,6 +52,10 @@ export default function SettingsScreen() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!loading) updateRecordingPreferences({ maxSessionDurationHours: preferences.maxSessionDurationHours });
+  }, [loading, preferences.maxSessionDurationHours, updateRecordingPreferences]);
+
   const updateNotifications = (patch: Partial<DeepSleepPreferences['notifications']>) => {
     setPreferences((current) => ({
       ...current,
