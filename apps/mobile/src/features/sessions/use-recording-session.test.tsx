@@ -26,6 +26,7 @@ jest.mock('expo-audio', () => ({
 jest.mock('@/services/session-store', () => ({
   loadLatestSession: jest.fn().mockResolvedValue(null),
   saveSessionRecord: jest.fn().mockResolvedValue(undefined),
+  saveCaptureSegment: jest.fn().mockResolvedValue(undefined),
 }));
 jest.mock('@/services/recording-consent', () => ({
   hasCurrentRecordingConsent: jest.fn(),
@@ -55,7 +56,9 @@ describe('recording provider', () => {
   });
 
   it('starts a real recorder only after consent and microphone permission', async () => {
-    const { result } = await renderHook(() => useRecordingSession(), { wrapper });
+    let hookResult: Awaited<ReturnType<typeof renderHook>>;
+    await act(async () => { hookResult = await renderHook(() => useRecordingSession(), { wrapper }); });
+    const { result } = hookResult!;
     await act(async () => { await result.current.start(); });
     expect(setAudioModeAsync).toHaveBeenCalledWith(expect.objectContaining({ allowsBackgroundRecording: true }));
     expect(mockRecorder.prepareToRecordAsync).toHaveBeenCalled();
