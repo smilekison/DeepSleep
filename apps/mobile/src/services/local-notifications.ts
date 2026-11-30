@@ -6,8 +6,10 @@ const CHANNEL_ID = 'deepsleep-reminders';
 const OWNED_MARKER = 'deepsleepOwned';
 
 function parseTime(value: string): { hour: number; minute: number } {
-  const [hour, minute] = value.split(':').map(Number);
-  if (!Number.isInteger(hour) || !Number.isInteger(minute)) {
+  const parts = value.split(':');
+  const hour = Number(parts[0]);
+  const minute = Number(parts[1]);
+  if (parts.length !== 2 || !Number.isInteger(hour) || !Number.isInteger(minute) || hour < 0 || hour > 23 || minute < 0 || minute > 59) {
     throw new Error('Notification time is invalid.');
   }
   return { hour, minute };
