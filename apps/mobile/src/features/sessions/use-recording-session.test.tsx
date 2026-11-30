@@ -34,7 +34,8 @@ const idle = {
 };
 
 describe('useRecordingSession', () => {
-  let currentSnapshot: typeof idle | { ...typeof idle; status: 'recording' | 'paused' | 'interrupted'; sessionId: string };
+  type TestSnapshot = { status: 'idle' | 'recording' | 'paused' | 'interrupted'; sessionId: string | null; startedAtUtc: string | null; lastCommittedAudioAtUtc: string | null; capturedSeconds: number; gapCount: number };
+  let currentSnapshot: TestSnapshot;
 
   beforeEach(() => {
     jest.clearAllMocks();
