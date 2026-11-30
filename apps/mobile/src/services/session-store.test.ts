@@ -143,7 +143,7 @@ describe('local session metadata repository', () => {
 
   it('returns unknown coverage when no capture segments exist', async () => {
     const db = await getCachedDatabaseMock();
-    db.getAllAsync = jest.fn(async <T>(): Promise<T[]> => []);
+    db.getAllAsync = jest.fn(async <T>(sql: string): Promise<T[]> => sql.includes('FROM capture_segments') ? [] : []);
 
     await expect(getCaptureCoverageSummary('sleep-empty')).resolves.toMatchObject({
       sessionId: 'sleep-empty',
