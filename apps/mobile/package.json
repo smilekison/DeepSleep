@@ -10,7 +10,7 @@
     "doctor": "expo-doctor",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test": "jest --runInBand"
+    "test": "jest --config jest.config.js --runInBand"
   },
   "dependencies": {
     "@deepsleep/domain": "0.2.0",
@@ -38,6 +38,8 @@
     "typescript": "~5.9.3",
     "@expo/config-plugins": "~11.0.0",
     "eslint": "^9.0.0",
-    "eslint-config-expo": "~10.0.0"
+    "eslint-config-expo": "~10.0.0",
+    "@testing-library/react-native": "^13.3.3",
+    "@testing-library/jest-native": "^5.4.3"
   }
 }
