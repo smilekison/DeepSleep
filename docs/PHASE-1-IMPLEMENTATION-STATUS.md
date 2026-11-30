@@ -1,70 +1,46 @@
 # Phase 1 Implementation Status
 
-**Last updated:** 2026-11-30  
-**Branch:** `feat/phase-1-foundation`  
-**Pull request:** [#2 — Build Phase 1 foundation and privacy controls](https://github.com/smilekison/DeepSleep/pull/2)
+**Last updated:** 2026-11-30
 
-## Product decisions adopted by default
+## Product defaults
 
-| Area | Phase 1 default |
-|---|---|
-| Audience | Adults 18+ only until child-specific safeguards are designed and reviewed |
-| Account | No account required for core local tracking |
-| Network | Offline-first; no backend dependency |
-| Raw audio | Transient processing; no server upload |
-| Event clips | Disabled by default; if separately enabled, encrypted local retention with a 7-day default |
-| Session metadata | 90-day default retention, user-deletable |
-| Research/model training | Disabled; no reuse of user recordings |
-| Diagnostics | Disabled unless separately enabled; no audio or direct identifiers |
-| Recording | Deliberate user start, clear disclosure, OS permission, persistent status and explicit stop |
-| Sound classification | Snoring candidates only; user review required |
-| Medical claims | No diagnosis, apnea screening or clinical sleep-stage claims |
-| Cloud sync/backup | Out of scope for Phase 1 |
+- Adults-only initial product until age-related safeguards have been designed and reviewed.
+- Local-first, no account required for core tracking.
+- No raw-audio upload, cloud backup, research reuse or model training on user audio.
+- Recording begins only after disclosure, in-app consent, OS microphone permission and deliberate user action.
+- Event detections are candidates until user-reviewed.
+- No diagnosis, apnea screening or clinical sleep-stage claims.
+- Physical device tests are release gates, not optional QA.
 
-These are product defaults, not a determination of the lawful basis for every processing operation. The operator must document the actual legal basis and jurisdictional requirements before launch.
+## Implemented foundations
 
-## Implemented in the current foundation
+- Modular monorepo scaffolding for web and shared TypeScript domain.
+- Next.js dashboard routes for overview, Phase 1 feature progress, release readiness, architecture and privacy.
+- Search/filter feature catalogue with explicit evidence/status fields.
+- Shared domain package structure for sessions, consent, retention, audio events and morning report aggregation.
+- Initial session state machine, consent rules, retention helpers, event validation and report aggregation in the previous foundation baseline.
+- Privacy/data governance and legal launch documentation.
 
-- React Native / TypeScript shared application entry point and configuration.
-- Strict TypeScript settings and quality workflow.
-- Session lifecycle state machine and transition tests.
-- Purpose-specific, versioned recording consent with withdrawal timestamp.
-- Consent check at the TypeScript audio-capture boundary.
-- Initial disclosure/consent screen.
-- Typed native audio bridge contract that fails closed when native capture is unavailable.
-- Audio-event review model with model provenance validation.
-- Morning report aggregation that separates elapsed time and captured time.
-- Retention policy constants and expiry utilities with tests.
-- Privacy/data governance document and legal launch checklist.
-- Draft privacy notice and Terms of Service templates with explicit publication blockers.
+## Important: what is still not release-ready
 
-## Not yet implemented
+- Expo mobile workspace and native project generation are not complete.
+- Native Android AudioRecord foreground service not implemented.
+- Native iOS AVAudioEngine/AVAudioSession implementation not completed.
+- Secure encryption at rest/key management and persistent segment manifest not implemented.
+- No snoring inference model or independent evaluation dataset.
+- No physical device/8-hour overnight validation evidence.
+- No native builds or passing monorepo CI result have been recorded for this restructuring branch.
 
-- Generated React Native Android and iOS native project scaffolding.
-- Android AudioRecord foreground service and lifecycle integration.
-- iOS AVAudioEngine/AVAudioSession background capture module.
-- Platform-backed encryption keys, authenticated encrypted chunk files and durable atomic segment manifests.
-- Encrypted metadata database and migrations.
-- Recovery after process death, reboot, route changes and other interruptions.
-- Audio preprocessing and model runtime.
-- Snoring model, licensed evaluation data and independent held-out evaluation.
-- Event clip extraction/playback, user event timeline and deletion cascade.
-- Full session history, readiness checks, morning report screens and notifications.
-- Store-specific permissions, disclosures and physical-device soak evidence.
+The dashboard reflects engineering status; it is not a live device telemetry product and does not claim that unimplemented features work.
 
-## Validation status
+## Next work sequence
 
-The repository contains unit tests and a GitHub Actions workflow for type-checking, lint, formatting and tests. No CI status checks or workflow runs have been reported for the current branch yet. Do not interpret the presence of tests or workflow configuration as a passing test result.
-
-No physical-device recording test has been performed. No iOS or Android binary has been built from this branch. This branch is not usable for overnight recording and is not a release candidate.
-
-## Next implementation sequence
-
-1. Generate and commit a reproducible React Native native project scaffold and lockfile.
-2. Implement Android foreground-service capture and validate on the available Android handset.
-3. Implement iOS capture and validate through hosted macOS build/signing on the available iPhone.
-4. Add authenticated encrypted chunk storage, key lifecycle, manifest recovery and deletion.
-5. Integrate preprocessing and a versioned on-device snoring inference contract.
-6. Implement event clips, review timeline, session history and morning report.
-7. Run failure-injection, privacy, security, performance, battery and overnight soak tests.
-8. Complete legal, store-policy and market-specific review before any public release.
+1. Complete the monorepo workspace and installable lockfile.
+2. Generate Expo SDK 58 mobile workspace and split screens/features into modules.
+3. Migrate old app imports to shared domain package; remove obsolete duplicate code.
+4. Implement consent/readiness/start/stop flow through native recorder contract.
+5. Implement Android and iOS background capture adapters, with physical-device validation.
+6. Implement encrypted chunk writer, local database, recovery and verified deletion.
+7. Implement sound preprocessing and the evaluated on-device snoring model.
+8. Build event timeline, clip review, morning report, history and privacy settings.
+9. Complete all release, performance, security and legal gates.
