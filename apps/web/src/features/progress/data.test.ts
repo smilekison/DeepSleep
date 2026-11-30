@@ -2,21 +2,22 @@ import { describe, expect, it } from 'vitest';
 import { getFeatureSummary, phaseOneFeatures } from './data';
 
 describe('Phase 1 progress catalogue', () => {
-  it('keeps all feature identifiers unique', () => {
+  it('keeps feature identifiers unique', () => {
     const ids = phaseOneFeatures.map((feature) => feature.id);
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it('does not describe the missing snoring model as shipped', () => {
+  it('does not mark unavailable snoring inference as complete', () => {
     expect(phaseOneFeatures.find((feature) => feature.id === 'snoring-model')?.status).toBe('not-started');
   });
 
-  it('computes progress from complete statuses only', () => {
-    expect(getFeatureSummary([
-      { ...phaseOneFeatures[0], status: 'complete' },
-      { ...phaseOneFeatures[1], status: 'in-progress' },
-      { ...phaseOneFeatures[2], status: 'not-started' },
-    ])).toMatchObject({ total: 3, complete: 1, inProgress: 1, notStarted: 1, percent: 33 });
+  it('calculates progress from complete statuses only', () => {
+    const sample = [
+      { ...phaseOneFeatures[0], status: 'complete' as const },
+      { ...phaseOneFeatures[1], status: 'in-progress' as const },
+      { ...phaseOneFeatures[2], status: 'not-started' as const },
+    ];
+    expect(getFeatureSummary(sample)).toMatchObject({ total: 3, complete: 1, inProgress: 1, notStarted: 1, percent: 33 });
   });
 
   it('handles an empty catalogue', () => {

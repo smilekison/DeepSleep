@@ -67,7 +67,7 @@ describe('recording provider', () => {
   it('does not record when microphone permission is denied', async () => {
     (AudioModule.getRecordingPermissionsAsync as jest.Mock).mockResolvedValue({ granted: false });
     (AudioModule.requestRecordingPermissionsAsync as jest.Mock).mockResolvedValue({ granted: false });
-    const { result } = await renderHook(() => useRecordingSession(), { wrapper });
+    const { result } = renderHook(() => useRecordingSession(), { wrapper });
     await act(async () => {
       await expect(result.current.start()).rejects.toThrow('Microphone permission is required');
     });
@@ -75,7 +75,7 @@ describe('recording provider', () => {
   });
 
   it('pauses and resumes only after rechecking consent and permission', async () => {
-    const { result } = await renderHook(() => useRecordingSession(), { wrapper });
+    const { result } = renderHook(() => useRecordingSession(), { wrapper });
     await act(async () => { await result.current.start(); await result.current.pause(); });
     expect(result.current.snapshot.status).toBe('paused');
     await act(async () => { await result.current.resume(); });
@@ -84,7 +84,7 @@ describe('recording provider', () => {
   });
 
   it('refuses to resume when microphone permission was revoked', async () => {
-    const { result } = await renderHook(() => useRecordingSession(), { wrapper });
+    const { result } = renderHook(() => useRecordingSession(), { wrapper });
     await act(async () => { await result.current.start(); await result.current.pause(); });
     (AudioModule.getRecordingPermissionsAsync as jest.Mock).mockResolvedValue({ granted: false });
     await act(async () => {
@@ -94,7 +94,7 @@ describe('recording provider', () => {
   });
 
   it('stops the recorder and exposes its locally saved file URI', async () => {
-    const { result } = await renderHook(() => useRecordingSession(), { wrapper });
+    const { result } = renderHook(() => useRecordingSession(), { wrapper });
     await act(async () => { await result.current.start(); await result.current.stop(); });
     expect(mockRecorder.stop).toHaveBeenCalledTimes(1);
     expect(result.current.snapshot.status).toBe('completed');
