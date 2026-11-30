@@ -10,7 +10,7 @@ export interface RecordingConsent {
   readonly purpose: 'overnight-sound-analysis';
   readonly consentVersion: string;
   readonly privacyNoticeVersion: string;
-  readonly grantedAtUtc: string;
+  readonly grantedAtUtc: string | null;
   readonly withdrawnAtUtc: string | null;
 }
 
@@ -20,7 +20,7 @@ export function createRecordingConsent(granted: boolean, nowUtc: string): Record
     purpose: 'overnight-sound-analysis',
     consentVersion: CURRENT_CONSENT_VERSION,
     privacyNoticeVersion: CURRENT_PRIVACY_NOTICE_VERSION,
-    grantedAtUtc: nowUtc,
+    grantedAtUtc: granted ? nowUtc : null,
     withdrawnAtUtc: granted ? null : nowUtc,
   };
 }
@@ -32,6 +32,7 @@ export function assertRecordingConsent(
     consent === null ||
     !consent.granted ||
     consent.withdrawnAtUtc !== null ||
+    consent.grantedAtUtc === null ||
     consent.consentVersion !== CURRENT_CONSENT_VERSION
   ) {
     throw new Error('Current recording consent is required before microphone capture.');
