@@ -39,9 +39,17 @@ class DeepSleepAudioModule : Module() {
       awaitServiceState("recording")
     }
     AsyncFunction("stop") {
-      command(DeepSleepAudioService.ACTION_STOP)
-      awaitServiceState("completed")
+      val status = currentStatus()
+      if (status != "idle" && status != "completed" && status != "failed" && status != "interrupted") {
+        command(DeepSleepAudioService.ACTION_STOP)
+        awaitServiceState("completed")
+      }
     }
+  }
+
+  private fun currentStatus(): String {
+    val context = appContext.reactContext ?: throw IllegalStateException("React context is unavailable.")
+    return DeepSleepAudioService.snapshot(context)["status"] as? String ?: "idle"
   }
 
   private suspend fun awaitServiceState(expected: String) {
