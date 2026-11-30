@@ -14,7 +14,7 @@
 
 ## Implemented foundations
 
-- Modular monorepo scaffolding for web and shared TypeScript domain.
+- Modular monorepo scaffolding for web, mobile and shared TypeScript domain; dependency install and full CI remain pending.
 - Next.js dashboard routes for overview, Phase 1 feature progress, release readiness, architecture and privacy.
 - Search/filter feature catalogue with explicit evidence/status fields.
 - Shared domain package structure for sessions, consent, retention, audio events and morning report aggregation.
