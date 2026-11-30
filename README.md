@@ -1,40 +1,53 @@
 # DeepSleep
 
-A privacy-conscious sleep tracking application. The first priority is reliable overnight tracking and snoring detection—not secondary wellness features.
+DeepSleep is a privacy-first, cross-platform sleep sound tracking application. Phase 1 focuses on reliable overnight audio capture, snoring-candidate review and a factual morning report.
 
-## Five implementation phases
+## Implementation status
 
-| Phase | Focus | Main outcome |
-|---|---|---|
-| 1 | Overnight Tracking & Snoring MVP | Reliable offline session capture, snoring candidates, event clips and morning report |
-| 2 | Audio Intelligence & Sleep Analytics | Expanded sound classes, noise analysis, corrections and multi-night trends |
-| 3 | Sleep Estimation & Personalised Insights | Qualified sleep/wake estimates, optional sensors and explainable insights |
-| 4 | Sleep Experience & Personalisation | Sounds, mixer, stories, meditation, alarms and journaling |
-| 5 | Production, Integrations & Scale | Security, privacy, health integrations, subscriptions, observability and release readiness |
+The Phase 1 implementation is in progress. The current foundation includes:
+- Strict TypeScript configuration and quality scripts.
+- A tested session lifecycle state machine.
+- Versioned, purpose-specific recording consent.
+- Audio-event review and model-provenance contracts.
+- Morning-report aggregation that distinguishes elapsed time from captured time.
+- A typed native audio-capture bridge boundary.
+- A privacy and data-governance baseline.
 
-**Critical path:** Complete Phase 1 acceptance and exit criteria before broadening feature scope.
+**Not yet implemented:** native iOS/Android capture, encrypted segment persistence, on-device inference, event-clip playback, full session recovery and complete user flows. The current UI deliberately reports native capture as unavailable until platform implementations are added. Do not use this build to record real sleep sessions.
 
-## Documents
+## Product principles
 
-- [Phase 1 — Overnight Tracking & Snoring MVP](docs/phases/phase-1-overnight-tracking-snoring.md)
-- [Phase 2 — Audio Intelligence & Sleep Analytics](docs/phases/phase-2-audio-intelligence-analytics.md)
-- [Phase 3 — Sleep Estimation & Personalised Insights](docs/phases/phase-3-sleep-estimation-insights.md)
-- [Phase 4 — Sleep Experience & Personalisation](docs/phases/phase-4-sleep-experience-personalisation.md)
-- [Phase 5 — Production, Integrations & Scale](docs/phases/phase-5-production-integrations-scale.md)
-- [Architecture principles](docs/ARCHITECTURE.md)
+- Local-first and offline-capable.
+- No raw-audio upload, cloud backup or research reuse in Phase 1.
+- Recording begins only after clear disclosure, explicit consent, OS permission and a deliberate start action.
+- Native platform code owns microphone lifecycle; React Native UI never owns a long-running audio loop.
+- No diagnosis, medical-grade accuracy, sleep-stage or apnea claims.
+- Event detections are candidates until reviewed by the user.
+
+## Requirements
+
+- Node.js 20 or later.
+- Android Studio and Android SDK for Android development.
+- Xcode on macOS or hosted macOS CI for iOS builds and signing.
+- Physical iPhone and Android devices for recording validation.
+
+## Development
+
+```bash
+npm install
+npm run typecheck
+npm run lint
+npm run format:check
+npm test -- --coverage
+```
+
+The shared TypeScript foundation is being established first. Native project scaffolding and platform capture implementations are the next engineering milestone.
+
+## Documentation
+
+- [Phase 1 specification](docs/phases/phase-1-overnight-tracking-snoring.md)
+- [Cross-platform release strategy](docs/RELEASE-STRATEGY.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Privacy and data governance](docs/PRIVACY-AND-DATA-GOVERNANCE.md)
 - [Product requirements](docs/PRODUCT-REQUIREMENTS.md)
 - [Definition of Done](docs/DEFINITION-OF-DONE.md)
-
-## Principles
-
-- Overnight capture must work offline.
-- Use native iOS and Android audio lifecycle APIs; do not rely on JavaScript timers for long-running recording.
-- On-device inference by default; cloud upload is optional and consent-driven.
-- Store event clips and metadata separately; do not silently upload or retain a full night's raw audio.
-- Distinguish recording duration from estimated sleep duration.
-- Phone-microphone analysis cannot diagnose sleep apnea, measure SpO2/EEG or establish clinical sleep stages.
-- Evaluate event-level precision, recall, false positives per hour, battery, thermals and recovery on physical devices.
-
-## Status
-
-Planning baseline only. These documents define intended implementation; they do not claim any functionality is already implemented or clinically validated.
