@@ -9,7 +9,8 @@
     "./session": "./src/session/index.ts",
     "./privacy": "./src/privacy/index.ts",
     "./events": "./src/events/index.ts",
-    "./reports": "./src/reports/index.ts"
+    "./reports": "./src/reports/index.ts",
+    "./settings": "./src/settings/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
