@@ -1,34 +1,71 @@
+import { useCallback, useEffect, useState } from 'react';
 import { SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRecordingSession } from '@/features/sessions/use-recording-session';
+import { getCaptureCoverageSummary, type CaptureCoverageSummary } from '@/services/session-store';
 import { useAppTheme } from '@/theme/use-app-theme';
 
 function formatDuration(seconds: number): string {
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
-  const remainder = seconds % 60;
+  const safe = Math.max(0, Math.floor(seconds));
+  const hours = Math.floor(safe / 3600);
+  const minutes = Math.floor((safe % 3600) / 60);
+  const remainder = safe % 60;
   return [hours, minutes, remainder].map((part) => String(part).padStart(2, '0')).join(':');
 }
 
 export default function ReportScreen() {
   const { snapshot } = useRecordingSession();
   const { colors } = useAppTheme();
+  const [coverage, setCoverage] = useState<CaptureCoverageSummary | null>(null);
+  const [coverageError, setCoverageError] = useState<string | null>(null);
+  const sessionId = snapshot.sessionId;
+
+  const refreshCoverage = useCallback(async () => {
+    if (!sessionId) {
+      setCoverage(null);
+      return;
+    }
+    try {
+      setCoverage(await getCaptureCoverageSummary(sessionId));
+      setCoverageError(null);
+    } catch (cause) {
+      setCoverageError(cause instanceof Error ? cause.message : 'Capture coverage could not be loaded.');
+    }
+  }, [sessionId]);
+
+  useEffect(() => { void refreshCoverage(); }, [refreshCoverage]);
+
   const started = snapshot.startedAtUtc ? new Date(snapshot.startedAtUtc).toLocaleString() : 'Not recorded';
   const ended = snapshot.endedAtUtc ? new Date(snapshot.endedAtUtc).toLocaleString() : 'Session not finalised';
+  const coverageLabel = coverage?.coveragePercent === null || coverage === null
+    ? 'Not available'
+    : `${coverage.coveragePercent}%`;
+
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}>
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={[styles.eyebrow, { color: colors.accent }]}>SESSION REPORT</Text>
         <Text style={[styles.title, { color: colors.text }]}>Your night, clearly explained.</Text>
-        <Text style={[styles.body, { color: colors.muted }]}>These details reflect the current recording session stored in the app. Recording duration is not sleep duration.</Text>
+        <Text style={[styles.body, { color: colors.muted }]}>These values describe the audio capture session, not sleep duration or a clinical sleep assessment.</Text>
         <View style={styles.grid}>
-          <Metric label="Recording duration" value={formatDuration(snapshot.durationSeconds)} colors={colors} />
+          <Metric label="Elapsed recording time" value={formatDuration(snapshot.durationSeconds)} colors={colors} />
           <Metric label="Session status" value={snapshot.status.toUpperCase()} colors={colors} />
           <Metric label="Started" value={started} colors={colors} />
           <Metric label="Ended" value={ended} colors={colors} />
         </View>
         <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <Text style={[styles.cardTitle, { color: colors.text }]}>Observed audio coverage</Text>
+          <Text style={[styles.body, { color: colors.muted }]}>Coverage is calculated from saved audio segment boundaries. A missing segment is unknown capture time, not proof that you were asleep or awake.</Text>
+          {coverageError ? <Text accessibilityRole="alert" style={styles.error}>{coverageError}</Text> : null}
+          <View style={styles.coverageGrid}>
+            <Metric label="Coverage" value={coverageLabel} colors={colors} />
+            <Metric label="Captured segments" value={String(coverage?.segmentCount ?? 0)} colors={colors} />
+            <Metric label="Measured capture" value={formatDuration(coverage?.capturedSeconds ?? 0)} colors={colors} />
+            <Metric label="Known gaps" value={formatDuration(coverage?.gapSeconds ?? 0)} colors={colors} />
+          </View>
+        </View>
+        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <Text style={[styles.cardTitle, { color: colors.text }]}>Snoring and sound events</Text>
-          <Text style={[styles.body, { color: colors.muted }]}>No verified snoring or environmental sound events are available yet. The recording file is not a snoring classification. Event detection will only be shown once an on-device model has been integrated and evaluated.</Text>
+          <Text style={[styles.body, { color: colors.muted }]}>No verified snoring or environmental sound events are available yet. The recording file is not a snoring classification. Event detection will only be shown once an on-device model has been integrated and independently evaluated.</Text>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -36,18 +73,26 @@ export default function ReportScreen() {
 }
 
 function Metric({ label, value, colors }: { label: string; value: string; colors: { surface: string; border: string; text: string; subtle: string } }) {
-  return <View style={[styles.metric, { backgroundColor: colors.surface, borderColor: colors.border }]}><Text style={[styles.metricLabel, { color: colors.subtle }]}>{label}</Text><Text style={[styles.metricValue, { color: colors.text }]}>{value}</Text></View>;
+  return (
+    <View style={[styles.metric, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+      <Text style={[styles.metricLabel, { color: colors.subtle }]}>{label}</Text>
+      <Text style={[styles.metricValue, { color: colors.text }]}>{value}</Text>
+    </View>
+  );
 }
+
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#F5F7F6' },
-  content: { padding: 24, paddingTop: 48 },
+  safe: { flex: 1 },
+  content: { padding: 24, paddingTop: 48, paddingBottom: 56 },
   eyebrow: { color: '#5A7B6A', fontSize: 11, fontWeight: '700', letterSpacing: 2 },
   title: { color: '#172A22', fontSize: 31, fontWeight: '700', marginTop: 14 },
   body: { color: '#6E7E75', fontSize: 14, lineHeight: 22, marginTop: 10 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 24 },
+  coverageGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 14 },
   metric: { width: '48%', flexGrow: 1, backgroundColor: '#FFFFFF', padding: 16, borderRadius: 16, borderColor: '#E3EAE5', borderWidth: 1 },
   metricLabel: { color: '#77867E', fontSize: 11 },
   metricValue: { color: '#20372B', fontSize: 16, fontWeight: '700', marginTop: 10 },
   card: { backgroundColor: '#FFFFFF', padding: 20, borderRadius: 18, borderColor: '#E3EAE5', borderWidth: 1, marginTop: 18 },
   cardTitle: { color: '#20372B', fontSize: 17, fontWeight: '700' },
+  error: { color: '#A13E32', fontSize: 12, marginTop: 12 },
 });
