@@ -2,6 +2,7 @@ import { act, renderHook } from '@testing-library/react-native';
 import { AudioModule, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
 import { RecordingProvider, useRecordingSession } from './recording-provider';
 import { hasCurrentRecordingConsent } from '@/services/recording-consent';
+import { saveSessionRecord } from '@/services/session-store';
 
 const mockRecorder = {
   prepareToRecordAsync: jest.fn(),
@@ -33,6 +34,7 @@ const wrapper = ({ children }: { children: React.ReactNode }) => <RecordingProvi
 
 describe('recording provider', () => {
   beforeEach(() => {
+    jest.useFakeTimers();
     jest.clearAllMocks();
     (useAudioRecorder as jest.Mock).mockReturnValue(mockRecorder);
     (useAudioRecorderState as jest.Mock).mockReturnValue({ durationMillis: 0, isRecording: false });
@@ -45,6 +47,11 @@ describe('recording provider', () => {
     (mockRecorder.stop as jest.Mock).mockResolvedValue(undefined);
   });
 
+  afterEach(() => {
+    jest.runOnlyPendingTimers();
+    jest.useRealTimers();
+  });
+
   it('starts a real recorder only after consent and microphone permission', async () => {
     const { result } = renderHook(() => useRecordingSession(), { wrapper });
     await act(async () => { await result.current.start(); });
@@ -53,6 +60,7 @@ describe('recording provider', () => {
     expect(mockRecorder.record).toHaveBeenCalledTimes(1);
     expect(result.current.snapshot.status).toBe('recording');
     expect(result.current.snapshot.sessionId).toMatch(/^sleep-/);
+    expect(saveSessionRecord).toHaveBeenCalledWith(expect.objectContaining({ status: 'recording' }));
   });
 
   it('does not record without current in-app consent', async () => {
@@ -93,11 +101,27 @@ describe('recording provider', () => {
     expect(result.current.snapshot.status).toBe('interrupted');
   });
 
-  it('stops the recorder and exposes its locally saved file URI', async () => {
+  it('stops and persists the recording URI on the device', async () => {
     const { result } = renderHook(() => useRecordingSession(), { wrapper });
     await act(async () => { await result.current.start(); await result.current.stop(); });
     expect(mockRecorder.stop).toHaveBeenCalledTimes(1);
     expect(result.current.snapshot.status).toBe('completed');
     expect(result.current.snapshot.recordingUri).toBe(mockRecorder.uri);
+    expect(saveSessionRecord).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'completed', recordingUri: mockRecorder.uri }));
+  });
+
+  it('automatically stops after the configured maximum duration', async () => {
+    const { result } = renderHook(() => useRecordingSession(), { wrapper });
+    act(() => result.current.updateRecordingPreferences({ maxSessionDurationHours: 1 }));
+    await act(async () => { await result.current.start(); });
+    await act(async () => { jest.advanceTimersByTime(60 * 60 * 1000); });
+    expect(mockRecorder.stop).toHaveBeenCalledTimes(1);
+    expect(result.current.snapshot.status).toBe('completed');
+  });
+
+  it('clamps the maximum duration to one through twelve hours', () => {
+    const { result } = renderHook(() => useRecordingSession(), { wrapper });
+    act(() => result.current.updateRecordingPreferences({ maxSessionDurationHours: 48 }));
+    expect(result.current.preferences.maxSessionDurationHours).toBe(12);
   });
 });
