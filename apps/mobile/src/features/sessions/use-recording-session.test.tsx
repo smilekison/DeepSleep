@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react-native';
 import { AudioModule, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
 import { RecordingProvider, useRecordingSession } from './recording-provider';
-import { hasCurrentRecordingConsent } from '@/services/recording-consent';
+import { hasCurrentRecordingConsent, withdrawRecordingConsent } from '@/services/recording-consent';
 import { saveSessionRecord } from '@/services/session-store';
 
 const mockRecorder = {
@@ -28,6 +28,7 @@ jest.mock('@/services/session-store', () => ({
 }));
 jest.mock('@/services/recording-consent', () => ({
   hasCurrentRecordingConsent: jest.fn(),
+  withdrawRecordingConsent: jest.fn().mockResolvedValue(undefined),
 }));
 
 const wrapper = ({ children }: { children: React.ReactNode }) => <RecordingProvider>{children}</RecordingProvider>;
@@ -117,6 +118,15 @@ describe('recording provider', () => {
     await act(async () => { jest.advanceTimersByTime(60 * 60 * 1000); });
     expect(mockRecorder.stop).toHaveBeenCalledTimes(1);
     expect(result.current.snapshot.status).toBe('completed');
+  });
+
+  it('withdraws consent and stops an active recording', async () => {
+    const { result } = renderHook(() => useRecordingSession(), { wrapper });
+    await act(async () => { await result.current.start(); });
+    await act(async () => { await result.current.withdrawConsent(); });
+    expect(result.current.snapshot.status).toBe('completed');
+    expect(saveSessionRecord).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'completed' }));
+    expect(withdrawRecordingConsent).toHaveBeenCalled();
   });
 
   it('clamps the maximum duration to one through twelve hours', () => {
