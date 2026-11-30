@@ -19,7 +19,7 @@ export default function OverviewPage() {
       <StatCard icon={AudioLines} label="Phase 1 features" value={String(phaseOneFeatures.length)} hint="Tracked engineering capabilities" />
       <StatCard icon={ShieldCheck} label="Privacy controls" value="Baseline" hint="Local-first policies documented" tone="green" />
       <StatCard icon={BatteryCharging} label="Device validation" value="Pending" hint="Physical overnight tests required" tone="amber" />
-      <StatCard icon={Smartphone} label="Platforms" value="iOS + Android" hint="Shared app, native capture" />
+      <StatCard icon={Smartphone} label="Platforms" value="Android → iOS" hint="Android-first implementation" />
     </section>
     <section className="grid gap-5 xl:grid-cols-[1.5fr_1fr]">
       <div className="rounded-3xl border border-[var(--line)] bg-white p-6 shadow-sm sm:p-8">

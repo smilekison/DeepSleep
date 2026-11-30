@@ -1,46 +1,44 @@
 # Phase 1 Implementation Status
 
-**Last updated:** 2026-11-30
-
-## Product defaults
-
-- Adults-only initial product until age-related safeguards have been designed and reviewed.
-- Local-first, no account required for core tracking.
-- No raw-audio upload, cloud backup, research reuse or model training on user audio.
-- Recording begins only after disclosure, in-app consent, OS microphone permission and deliberate user action.
-- Event detections are candidates until user-reviewed.
-- No diagnosis, apnea screening or clinical sleep-stage claims.
-- Physical device tests are release gates, not optional QA.
+**Last updated:** 2026-11-30  
+**Product baseline:** [Approved Phase 1 specification](PHASE-1-PRODUCT-SPECIFICATION.md)  
+**Release order:** Android first, iOS second
 
 ## Implemented foundations
 
-- Modular monorepo scaffolding for web, mobile and shared TypeScript domain; dependency install and full CI remain pending.
-- Next.js dashboard routes for overview, Phase 1 feature progress, release readiness, architecture and privacy.
-- Search/filter feature catalogue with explicit evidence/status fields.
-- Shared domain package structure for sessions, consent, retention, audio events and morning report aggregation.
-- Initial session state machine, consent rules, retention helpers, event validation and report aggregation in the previous foundation baseline.
-- Privacy/data governance and legal launch documentation.
+- Modular monorepo with Expo mobile, Next.js development dashboard and shared domain workspace.
+- Expo SDK 58 dependency versions aligned to the SDK 58 bundled native module compatibility list.
+- Explicit native platform floors: Android API 24+, iOS 16.4+, Android compile SDK 37 / target SDK 36.
+- CI workflows updated to Node 24, current GitHub Actions runtimes, explicit Android SDK packages and no missing-lockfile cache lookup.
+- Next.js dashboard pages for overview, feature progress, release readiness, architecture and privacy.
+- Phase 1 feature catalogue with status/evidence fields and 37 tracked capabilities.
+- Shared domain rules for session transitions, recording consent, retention, event review, morning report aggregation and user preferences.
+- SecureStore persistence for recording consent and validated local preferences.
+- Session hook now requires current in-app consent and microphone permission before starting; resume rechecks consent, microphone permission, paused/interrupted status and session identity.
+- Settings UI for configurable session duration, raw-audio retention preference, optional clip saving, clip retention and local notification preferences.
+- Local reminder and morning-summary scheduling via expo-notifications. Notifications are generic, local-only and remote notification entitlements are disabled.
+- Product, architecture, privacy and legal launch documentation.
 
-## Important: what is still not release-ready
+## What these foundations do not mean
 
-- Expo mobile workspace and native project generation are not complete.
-- Native Android AudioRecord foreground service not implemented.
-- Native iOS AVAudioEngine/AVAudioSession implementation not completed.
-- Secure encryption at rest/key management and persistent segment manifest not implemented.
-- No snoring inference model or independent evaluation dataset.
-- No physical device/8-hour overnight validation evidence.
-- No native builds or passing monorepo CI result have been recorded for this restructuring branch.
+The current app is not yet an overnight audio recorder. The UI intentionally reports the native recorder as unavailable until a real native capture service exists. Preferences for recording duration, raw-audio retention and clips are stored but are not enforced against audio files because audio storage is not implemented yet.
 
-The dashboard reflects engineering status; it is not a live device telemetry product and does not claim that unimplemented features work.
+The local notification service is implemented and integrated with settings. Scheduled recording is not implemented; manual start remains the intended default.
 
-## Next work sequence
+## Remaining release blockers
 
-1. Complete the monorepo workspace and installable lockfile.
-2. Generate Expo SDK 58 mobile workspace and split screens/features into modules.
-3. Migrate old app imports to shared domain package; remove obsolete duplicate code.
-4. Implement consent/readiness/start/stop flow through native recorder contract.
-5. Implement Android and iOS background capture adapters, with physical-device validation.
-6. Implement encrypted chunk writer, local database, recovery and verified deletion.
-7. Implement sound preprocessing and the evaluated on-device snoring model.
-8. Build event timeline, clip review, morning report, history and privacy settings.
-9. Complete all release, performance, security and legal gates.
+- Android native AudioRecord foreground service, visible persistent notification, pause/resume/stop and interruption handling.
+- iOS AVAudioEngine/AVAudioSession capture adapter and real-device validation.
+- Bounded chunk writer, authenticated encryption, platform key management, checksums, durable manifest and SQLite session/event repositories.
+- Recovery after process death, reboot, route changes, calls, alarms, low storage and thermal pressure.
+- Retention cleanup, clip lifecycle and verified end-to-end deletion.
+- On-device sound preprocessing, automatic personal calibration, snoring model and environmental sound classifiers.
+- Candidate timeline, confirm/dismiss/uncertain review, clip playback, morning report backed by real session data, seven-day history, weekly trends and PDF/CSV export.
+- Physical Android and iPhone overnight tests, battery/thermal/memory validation, accessibility and market-specific legal/store sign-off.
+- A committed npm lockfile for reproducible installs.
+
+## Verification status
+
+Tests and type checks have been added for shared domain preferences, mobile session preconditions, SecureStore persistence and local notifications. The latest commits have **not yet received a new GitHub Actions run**, so these checks must not be described as passing. The last recorded CI run was on the pre-repair monorepo commit and failed; the relevant workflow configuration and TypeScript issue have since been corrected, but require a fresh run.
+
+The web dashboard is a manually maintained engineering view, not live telemetry and not a sleep-data dashboard.
