@@ -1,11 +1,14 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import * as SQLite from 'expo-sqlite';
-import { listRecentSessions, loadLatestSession, saveSessionRecord } from './session-store';
+import { deleteSessionAndAudio, deleteSessionRecord, listRecentSessions, loadLatestSession, saveSessionRecord } from './session-store';
+import { deleteRecordingFile } from './recording-files';
+
+jest.mock('./recording-files', () => ({ deleteRecordingFile: jest.fn(async () => true) }));
 
 jest.mock('expo-sqlite', () => ({
   openDatabaseAsync: jest.fn(async () => ({
     execAsync: jest.fn(async () => undefined),
-    runAsync: jest.fn(async () => undefined),
+    runAsync: jest.fn(async () => ({ changes: 1 })),
     getFirstAsync: jest.fn(async () => null),
     getAllAsync: jest.fn(async () => []),
   })),
@@ -33,6 +36,34 @@ describe('local session metadata repository', () => {
       recordingUri: null,
       error: null,
     })).resolves.toBeUndefined();
+  });
+
+  it('deletes the local file before deleting its session metadata', async () => {
+    const getFirstAsync = jest.fn(async () => ({ recordingUri: 'file:///app/deepsleep/night.m4a' }));
+    const runAsync = jest.fn(async () => ({ changes: 1 }));
+    (SQLite.openDatabaseAsync as jest.Mock).mockResolvedValue({
+      execAsync: jest.fn(async () => undefined),
+      runAsync,
+      getFirstAsync,
+      getAllAsync: jest.fn(async () => []),
+    });
+    await expect(deleteSessionAndAudio('sleep-1')).resolves.toEqual({ deleted: true, fileDeleted: true });
+    expect(deleteRecordingFile).toHaveBeenCalledWith('file:///app/deepsleep/night.m4a');
+    expect(runAsync).toHaveBeenCalledWith('DELETE FROM sleep_sessions WHERE id = ?', 'sleep-1');
+  });
+
+  it('keeps session metadata when file deletion fails', async () => {
+    const getFirstAsync = jest.fn(async () => ({ recordingUri: 'file:///app/deepsleep/night.m4a' }));
+    const runAsync = jest.fn(async () => ({ changes: 1 }));
+    (SQLite.openDatabaseAsync as jest.Mock).mockResolvedValue({
+      execAsync: jest.fn(async () => undefined),
+      runAsync,
+      getFirstAsync,
+      getAllAsync: jest.fn(async () => []),
+    });
+    (deleteRecordingFile as jest.Mock).mockResolvedValue(false);
+    await expect(deleteSessionAndAudio('sleep-2')).resolves.toEqual({ deleted: false, fileDeleted: false });
+    expect(runAsync).not.toHaveBeenCalledWith('DELETE FROM sleep_sessions WHERE id = ?', 'sleep-2');
   });
 
   it('returns null when there is no saved session', async () => {
