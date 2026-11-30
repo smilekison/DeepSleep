@@ -1,6 +1,19 @@
 import * as SQLite from 'expo-sqlite';
 
 export type SessionStatus = 'idle' | 'preparing' | 'recording' | 'paused' | 'interrupted' | 'finalising' | 'completed' | 'failed';
+export type CaptureSegmentStatus = 'recording' | 'paused' | 'interrupted' | 'completed';
+
+export interface CaptureSegment {
+  id: string;
+  sessionId: string;
+  startedAtUtc: string;
+  endedAtUtc: string | null;
+  capturedSeconds: number;
+  status: CaptureSegmentStatus;
+  gapBeforeSeconds: number;
+  recordingUri: string | null;
+}
+
 
 export interface StoredSession {
   id: string;
@@ -34,6 +47,19 @@ async function database(): Promise<SQLite.SQLiteDatabase> {
         );
         CREATE INDEX IF NOT EXISTS idx_sleep_sessions_updated
           ON sleep_sessions(updated_at_utc DESC);
+
+        CREATE TABLE IF NOT EXISTS capture_segments (
+          id TEXT PRIMARY KEY NOT NULL,
+          session_id TEXT NOT NULL REFERENCES sleep_sessions(id) ON DELETE CASCADE,
+          started_at_utc TEXT NOT NULL,
+          ended_at_utc TEXT,
+          captured_seconds INTEGER NOT NULL DEFAULT 0,
+          status TEXT NOT NULL,
+          gap_before_seconds INTEGER NOT NULL DEFAULT 0,
+          recording_uri TEXT
+        );
+        CREATE INDEX IF NOT EXISTS idx_capture_segments_session
+          ON capture_segments(session_id, started_at_utc ASC);
       `);
       return db;
     })().catch((error) => {
@@ -65,6 +91,57 @@ export async function saveSessionRecord(snapshot: SessionSnapshot): Promise<void
     Math.max(0, Math.floor(snapshot.durationSeconds)),
     snapshot.recordingUri,
     new Date().toISOString(),
+  );
+}
+
+/**
+ * Append or update one bounded capture segment in the local session manifest.
+ * Segment times represent observed capture, not estimated sleep time.
+ */
+export async function saveCaptureSegment(segment: CaptureSegment): Promise<void> {
+  if (!segment.id || !segment.sessionId) throw new Error('Segment and session identifiers are required.');
+  if (!Number.isFinite(segment.capturedSeconds) || segment.capturedSeconds < 0) {
+    throw new Error('Captured seconds must be a non-negative finite number.');
+  }
+  if (!Number.isInteger(segment.gapBeforeSeconds) || segment.gapBeforeSeconds < 0) {
+    throw new Error('Gap duration must be a non-negative integer.');
+  }
+  if (!Number.isFinite(Date.parse(segment.startedAtUtc))) throw new Error('Segment start time must be valid.');
+  if (segment.endedAtUtc && Date.parse(segment.endedAtUtc) < Date.parse(segment.startedAtUtc)) {
+    throw new Error('Segment end time cannot precede its start time.');
+  }
+  const db = await database();
+  await db.runAsync(
+    `INSERT INTO capture_segments
+      (id, session_id, started_at_utc, ended_at_utc, captured_seconds, status, gap_before_seconds, recording_uri)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET
+       ended_at_utc = excluded.ended_at_utc,
+       captured_seconds = excluded.captured_seconds,
+       status = excluded.status,
+       gap_before_seconds = excluded.gap_before_seconds,
+       recording_uri = excluded.recording_uri`,
+    segment.id,
+    segment.sessionId,
+    segment.startedAtUtc,
+    segment.endedAtUtc,
+    Math.floor(segment.capturedSeconds),
+    segment.status,
+    segment.gapBeforeSeconds,
+    segment.recordingUri,
+  );
+}
+
+/** Return the observed audio segments for one session in chronological order. */
+export async function listCaptureSegments(sessionId: string): Promise<CaptureSegment[]> {
+  const db = await database();
+  return db.getAllAsync<CaptureSegment>(
+    `SELECT id, session_id AS sessionId, started_at_utc AS startedAtUtc,
+      ended_at_utc AS endedAtUtc, captured_seconds AS capturedSeconds,
+      status, gap_before_seconds AS gapBeforeSeconds, recording_uri AS recordingUri
+     FROM capture_segments WHERE session_id = ?
+     ORDER BY started_at_utc ASC`,
+    sessionId,
   );
 }
 
