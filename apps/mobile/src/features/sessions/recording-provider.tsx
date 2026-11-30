@@ -7,6 +7,7 @@ import {
 } from 'expo-audio';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { loadLatestSession, saveSessionRecord } from '@/services/session-store';
+import { loadPreferences } from '@/services/preferences';
 import type { ReactNode } from 'react';
 import { hasCurrentRecordingConsent } from '@/services/recording-consent';
 
@@ -62,13 +63,16 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
   const recorderState = useAudioRecorderState(recorder, 1000);
   const [snapshot, setSnapshot] = useState<RecordingSnapshot>(initialSnapshot);
   const [busy, setBusy] = useState(false);
-  const [preferences, setPreferences] = useState<RecordingPreferences>({ maxSessionDurationHours: 8 });
+  const [preferences, setPreferences] = useState<RecordingPreferences>({ maxSessionDurationHours: 10 });
   const autoStopRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Restore the last saved report after process death. An unfinished capture is
   // marked interrupted; it is never silently resumed without a permission check.
   useEffect(() => {
     let active = true;
+    void loadPreferences().then((saved) => {
+      if (active) setPreferences({ maxSessionDurationHours: saved.maxSessionDurationHours });
+    }).catch(() => undefined);
     void loadLatestSession().then((saved) => {
       if (!active || !saved) return;
       setSnapshot({
