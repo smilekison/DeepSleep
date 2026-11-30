@@ -46,7 +46,7 @@ describe('recording provider', () => {
   });
 
   it('starts a real recorder only after consent and microphone permission', async () => {
-    const { result } = await renderHook(() => useRecordingSession(), { wrapper });
+    const { result } = renderHook(() => useRecordingSession(), { wrapper });
     await act(async () => { await result.current.start(); });
     expect(setAudioModeAsync).toHaveBeenCalledWith(expect.objectContaining({ allowsBackgroundRecording: true }));
     expect(mockRecorder.prepareToRecordAsync).toHaveBeenCalled();
