@@ -22,6 +22,10 @@ export interface RecordingSnapshot {
   error: string | null;
 }
 
+export interface RecordingPreferences {
+  maxSessionDurationHours: number;
+}
+
 interface RecordingContextValue {
   snapshot: RecordingSnapshot;
   busy: boolean;
@@ -29,6 +33,8 @@ interface RecordingContextValue {
   pause: () => Promise<void>;
   resume: () => Promise<void>;
   stop: () => Promise<void>;
+  preferences: RecordingPreferences;
+  updateRecordingPreferences: (next: RecordingPreferences) => void;
 }
 
 const initialSnapshot: RecordingSnapshot = {
@@ -56,6 +62,7 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
   const recorderState = useAudioRecorderState(recorder, 1000);
   const [snapshot, setSnapshot] = useState<RecordingSnapshot>(initialSnapshot);
   const [busy, setBusy] = useState(false);
+  const [preferences, setPreferences] = useState<RecordingPreferences>({ maxSessionDurationHours: 8 });
 
   // Restore the last saved report after process death. An unfinished capture is
   // marked interrupted; it is never silently resumed without a permission check.
@@ -78,6 +85,11 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
       // A database read failure must not block a new consented recording.
     });
     return () => { active = false; };
+  }, []);
+
+  const updateRecordingPreferences = useCallback((next: RecordingPreferences) => {
+    const safeHours = Number.isFinite(next.maxSessionDurationHours) ? Math.min(12, Math.max(1, Math.floor(next.maxSessionDurationHours))) : 8;
+    setPreferences({ maxSessionDurationHours: safeHours });
   }, []);
 
   const start = useCallback(async () => {
@@ -184,7 +196,9 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
         : snapshot.durationSeconds,
     },
     busy, start, pause, resume, stop,
-  }), [snapshot, recorderState.durationMillis, busy, start, pause, resume, stop]);
+    preferences,
+    updateRecordingPreferences,
+  } as RecordingContextValue), [snapshot, recorderState.durationMillis, busy, start, pause, resume, stop, preferences, updateRecordingPreferences]);
 
   return <RecordingContext.Provider value={value}>{children}</RecordingContext.Provider>;
 }
