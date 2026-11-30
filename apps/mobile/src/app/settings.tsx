@@ -25,7 +25,7 @@ const clipRetentionOptions = [1, 3, 7, 14, 30] as const;
 
 export default function SettingsScreen() {
   const { colors } = useAppTheme();
-  const { updateRecordingPreferences } = useRecordingSession();
+  const { updateRecordingPreferences, withdrawConsent } = useRecordingSession();
   const [preferences, setPreferences] = useState<DeepSleepPreferences>(DEFAULT_PREFERENCES);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -159,6 +159,14 @@ export default function SettingsScreen() {
           <Text style={styles.saveText}>{saving ? 'Saving securely…' : 'Save preferences'}</Text>
         </Pressable>
         <Link href="/consent" style={[styles.link, { color: colors.accent }]}>Review recording disclosure</Link>
+        <Pressable accessibilityRole="button" onPress={() => {
+          void withdrawConsent().then(() => setMessage('Recording consent withdrawn. Any active recording was stopped.')).catch((error: unknown) => {
+            setMessage(error instanceof Error ? error.message : 'Consent could not be withdrawn. Stop the session and try again.');
+            setMessageIsError(true);
+          });
+        }} style={styles.withdrawButton}>
+          <Text style={styles.withdrawText}>Withdraw recording consent and stop capture</Text>
+        </Pressable>
         <Text style={[styles.note, { color: colors.subtle }]}>Recording consent, microphone permission, optional clip saving and retention are separate choices. Scheduled recording and verified data deletion will be enabled only after their native services are implemented.</Text>
       </ScrollView>
     </SafeAreaView>
