@@ -6,7 +6,7 @@ import {
   useAudioRecorderState,
 } from 'expo-audio';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { loadLatestSession, saveSessionRecord } from '@/services/session-store';
+import { loadLatestSession, saveCaptureSegment, saveSessionRecord } from '@/services/session-store';
 import { withdrawRecordingConsent } from '@/services/recording-consent';
 import { loadPreferences } from '@/services/preferences';
 import type { ReactNode } from 'react';
@@ -67,6 +67,8 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
   const [busy, setBusy] = useState(false);
   const [preferences, setPreferences] = useState<RecordingPreferences>({ maxSessionDurationHours: 10 });
   const autoStopRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const segmentStartedAtRef = useRef<string | null>(null);
+  const segmentIdRef = useRef<string | null>(null);
 
   // Restore the last saved report after process death. An unfinished capture is
   // marked interrupted; it is never silently resumed without a permission check.
@@ -134,6 +136,8 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
 
       const startedAtUtc = new Date().toISOString();
       const sessionId = `sleep-${Date.now()}`;
+      segmentStartedAtRef.current = startedAtUtc;
+      segmentIdRef.current = `segment-${sessionId}-1`;
       const preparing: RecordingSnapshot = {
         status: 'preparing', sessionId, startedAtUtc, endedAtUtc: null,
         durationSeconds: 0, recordingUri: null, error: null,
@@ -175,6 +179,22 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
       // Commit the pause transition before asking native audio to pause.
       const paused = { ...snapshot, status: 'paused' as const };
       await saveSessionRecord(paused);
+      if (snapshot.sessionId && segmentStartedAtRef.current && segmentIdRef.current) {
+        const endedAtUtc = new Date().toISOString();
+        const seconds = Math.max(0, Math.round((Date.parse(endedAtUtc) - Date.parse(segmentStartedAtRef.current)) / 1000));
+        await saveCaptureSegment({
+          id: segmentIdRef.current,
+          sessionId: snapshot.sessionId,
+          startedAtUtc: segmentStartedAtRef.current,
+          endedAtUtc,
+          capturedSeconds: seconds,
+          status: 'paused',
+          gapBeforeSeconds: 0,
+          recordingUri: null,
+        });
+        segmentStartedAtRef.current = null;
+        segmentIdRef.current = null;
+      }
       recorder.pause();
       setSnapshot(paused);
     } catch (cause) {
@@ -200,6 +220,9 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
 
       const resumed = { ...snapshot, status: 'recording' as const, error: null };
       await saveSessionRecord(resumed);
+      const nowUtc = new Date().toISOString();
+      segmentStartedAtRef.current = nowUtc;
+      segmentIdRef.current = `segment-${snapshot.sessionId}-${Date.now()}`;
       recorder.record();
       setSnapshot(resumed);
     } catch (cause) {
@@ -222,6 +245,21 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
       clearAutoStop();
       await recorder.stop();
       const endedAtUtc = new Date().toISOString();
+      if (snapshot.sessionId && segmentStartedAtRef.current && segmentIdRef.current) {
+        const seconds = Math.max(0, Math.round((Date.parse(endedAtUtc) - Date.parse(segmentStartedAtRef.current)) / 1000));
+        await saveCaptureSegment({
+          id: segmentIdRef.current,
+          sessionId: snapshot.sessionId,
+          startedAtUtc: segmentStartedAtRef.current,
+          endedAtUtc,
+          capturedSeconds: seconds,
+          status: 'completed',
+          gapBeforeSeconds: 0,
+          recordingUri: recorder.uri ?? null,
+        });
+        segmentStartedAtRef.current = null;
+        segmentIdRef.current = null;
+      }
       const completed: RecordingSnapshot = {
         ...snapshot,
         status: 'completed',
