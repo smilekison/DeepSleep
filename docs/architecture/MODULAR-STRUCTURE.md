@@ -1,45 +1,33 @@
-# Modular Application Architecture
-
-## Workspace boundaries
-
-- `apps/mobile`: Expo app, navigation, screen composition, application services and platform-specific integration.
-- `apps/web`: Next.js dashboard for product progress, release evidence and architecture visibility.
-- `packages/domain`: pure business rules shared by mobile and web. No React Native, Expo, Next.js, file-system or database dependencies.
-- `docs`: product contracts, security/privacy decisions and operational runbooks.
-
-## Mobile feature structure
+# Modular repository structure
 
 ```text
-apps/mobile/src/
-  app/                 providers, navigation and error boundaries
-  features/
-    onboarding/        disclosures, permission flow and readiness
-    sessions/          start, pause, resume, stop and history
-    events/             event timeline, labels and audio playback
-    reports/            morning report and session aggregates
-    settings/           retention, privacy and accessibility
-  platform/
-    audio/              native recorder bridge and status events
-    storage/            secure keys, encrypted files and database
-    notifications/      recording status and local reminders
-  services/             use-case orchestration and dependency wiring
-  components/           shared mobile UI primitives
-  theme/                tokens, typography and spacing
-  test/                 fixtures and test utilities
+apps/
+  mobile/                 Expo Router / React Native product app
+    src/app/              Route entry points (screens only)
+    src/features/         Feature-owned UI and orchestration
+    src/platform/         Native platform adapters
+    src/services/         Persistence, consent, preferences and notifications
+    src/theme/            Shared visual tokens and hooks
+  web/                    Next.js engineering progress workspace
+    src/app/              Route composition
+    src/components/       Shared layout, dashboard and UI primitives
+    src/features/         Capability-oriented modules
+    src/lib/              Presentation helpers
+packages/
+  domain/                 Platform-independent TypeScript rules
+    src/session/          Session lifecycle and state machine
+    src/events/           Sound event contracts and review rules
+    src/privacy/          Consent and retention rules
+    src/reports/          Coverage-aware report aggregation
+    src/settings/         Validated user preferences
+docs/                     Product, architecture, privacy and release standards
+.github/workflows/        Quality and installable Android build automation
 ```
-
-Each feature owns its screen components, hooks/view models, application use cases, schemas and tests. Cross-feature rules remain in `packages/domain`; platform capabilities remain behind typed interfaces.
-
-## Native capture boundary
-
-Microphone ownership and background execution belong to native platform code. React components must not own a recorder, PCM loop, or long-duration timer. A user action calls a typed application service, which validates consent and readiness before requesting native capture. The native service persists the session manifest and returns committed-chunk and interruption events.
-
-## Web progress dashboard
-
-The dashboard is an operator/developer workspace, not the sleep analysis UI. It has independent routes, layout, reusable components, and a feature catalogue. It must never consume or display raw audio or production user sleep data.
 
 ## Dependency direction
 
-Presentation -> application services -> domain contracts.
-Platform adapters implement ports defined at the application boundary.
-The domain package must remain deterministic and independently unit-testable.
+Screens depend on feature orchestration and service interfaces. Platform adapters implement capture and persistence contracts. Shared domain code remains independent of React Native, Next.js, operating system APIs and storage vendors. The web workspace does not import mobile UI or user session data.
+
+## Feature completion
+
+Each feature is delivered as a coherent module with tests and a detailed commit. A feature is only complete when it has automated coverage and, where hardware is involved, documented device evidence. No release claim is made from source code alone.
