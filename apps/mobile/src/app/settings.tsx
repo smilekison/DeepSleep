@@ -1,6 +1,5 @@
 import { SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Link } from 'expo-router';
-import { withdrawRecordingConsent } from '@/services/recording-consent';
 
 const items = [
   ['Recording consent', 'Purpose-specific recording consent is required before every session.'],
@@ -15,7 +14,7 @@ export default function SettingsScreen() {
     <Text style={styles.body}>These settings describe the privacy baseline. Destructive data operations will not appear as active until storage can verify complete deletion.</Text>
     {items.map(([title, description]) => <View key={title} style={styles.card}><Text style={styles.cardTitle}>{title}</Text><Text style={styles.body}>{description}</Text></View>)}
     <Link href="/consent" style={styles.link}>Review recording disclosure</Link>
-    <Text style={styles.note}>To withdraw recording consent now, return to the consent flow. A persistent settings action and recording-stop orchestration remain to be completed.</Text>
+    <Text style={styles.note}>The secure withdrawal record is retained when consent is withdrawn. A full settings action and active-session stop orchestration remain to be completed.</Text>
   </ScrollView></SafeAreaView>;
 }
 

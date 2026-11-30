@@ -36,9 +36,11 @@ export async function withdrawRecordingConsent(nowUtc: string): Promise<void> {
 }
 
 export async function hasCurrentRecordingConsent(): Promise<boolean> {
-  const consent = await readRecordingConsent();
-  if (!consent || consent.consentVersion !== CURRENT_CONSENT_VERSION) return false;
+  const stored = await SecureStore.getItemAsync(CONSENT_KEY);
+  if (!stored) return false;
   try {
+    const consent = JSON.parse(stored) as RecordingConsent;
+    if (consent.consentVersion !== CURRENT_CONSENT_VERSION) return false;
     assertRecordingConsent(consent);
     return true;
   } catch {
