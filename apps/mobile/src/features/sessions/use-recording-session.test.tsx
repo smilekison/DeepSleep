@@ -2,6 +2,7 @@ import React from 'react';
 import { act, renderHook } from '@testing-library/react-native';
 import { AudioModule, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
 import { RecordingProvider, useRecordingSession } from './recording-provider';
+import type { RecordingContextValue } from './recording-provider';
 import { hasCurrentRecordingConsent, withdrawRecordingConsent } from '@/services/recording-consent';
 import { saveSessionRecord } from '@/services/session-store';
 
@@ -38,7 +39,7 @@ const wrapper = ({ children }: { children: React.ReactNode }) => <RecordingProvi
 async function mountRecordingHook() {
   let mounted: Awaited<ReturnType<typeof renderHook<typeof useRecordingSession>>> | undefined;
   await act(async () => {
-    mounted = await renderHook(() => useRecordingSession(), { wrapper });
+    mounted = await renderHook<RecordingContextValue, unknown>(() => useRecordingSession(), { wrapper });
   });
   if (!mounted) throw new Error('Recording hook failed to mount.');
   return mounted;
