@@ -44,7 +44,7 @@ describe('local session metadata repository', () => {
       execAsync: jest.fn(async () => undefined),
       runAsync,
       getFirstAsync,
-      getAllAsync: jest.fn(async () => []),
+      getAllAsync: jest.fn(async <T>(_sql: string, ..._params: (string | number | null)[]): Promise<T[]> => []),
     });
     await expect(deleteSessionAndAudio('sleep-1')).resolves.toEqual({ deleted: true, fileDeleted: true });
     expect(deleteRecordingFile).toHaveBeenCalledWith('file:///app/deepsleep/night.m4a');
@@ -58,7 +58,7 @@ describe('local session metadata repository', () => {
       execAsync: jest.fn(async () => undefined),
       runAsync,
       getFirstAsync,
-      getAllAsync: jest.fn(async () => []),
+      getAllAsync: jest.fn(async <T>(_sql: string, ..._params: (string | number | null)[]): Promise<T[]> => []),
     });
     (deleteRecordingFile as jest.MockedFunction<any>).mockResolvedValue(false);
     await expect(deleteSessionAndAudio('sleep-2')).resolves.toEqual({ deleted: false, fileDeleted: false });
@@ -80,9 +80,9 @@ describe('local session metadata repository', () => {
     const segments = [{ id: 'seg-1', sessionId: 'sleep-1', startedAtUtc: '2026-11-30T20:00:00.000Z', endedAtUtc: null, capturedSeconds: 12, status: 'recording', gapBeforeSeconds: 0, recordingUri: null }];
     (SQLite.openDatabaseAsync as jest.MockedFunction<any>).mockResolvedValue({
       execAsync: jest.fn(async () => undefined),
-      runAsync: jest.fn(async () => ({ changes: 1 })),
-      getFirstAsync: jest.fn(async () => null),
-      getAllAsync: jest.fn(async () => segments),
+      runAsync: jest.fn(async (_sql: string, ..._params: (string | number | null)[]) => ({ changes: 1 })),
+      getFirstAsync: jest.fn(async <T>(_sql: string, ..._params: (string | number | null)[]): Promise<T | null> => null),
+      getAllAsync: jest.fn(async <T>(_sql: string, ..._params: (string | number | null)[]): Promise<T[]> => segments as T[]),
     });
     await expect(listCaptureSegments('sleep-1')).resolves.toEqual(segments);
   });
@@ -90,9 +90,9 @@ describe('local session metadata repository', () => {
   it('returns unknown coverage when no capture segments exist', async () => {
     (SQLite.openDatabaseAsync as jest.MockedFunction<any>).mockResolvedValue({
       execAsync: jest.fn(async () => undefined),
-      runAsync: jest.fn(async () => ({ changes: 1 })),
-      getFirstAsync: jest.fn(async () => null),
-      getAllAsync: jest.fn(async () => []),
+      runAsync: jest.fn(async (_sql: string, ..._params: (string | number | null)[]) => ({ changes: 1 })),
+      getFirstAsync: jest.fn(async <T>(_sql: string, ..._params: (string | number | null)[]): Promise<T | null> => null),
+      getAllAsync: jest.fn(async <T>(_sql: string, ..._params: (string | number | null)[]): Promise<T[]> => []),
     });
     await expect(getCaptureCoverageSummary('sleep-empty')).resolves.toMatchObject({
       sessionId: 'sleep-empty',
@@ -105,12 +105,12 @@ describe('local session metadata repository', () => {
   it('calculates measured capture coverage and leaves gaps explicit', async () => {
     (SQLite.openDatabaseAsync as jest.MockedFunction<any>).mockResolvedValue({
       execAsync: jest.fn(async () => undefined),
-      runAsync: jest.fn(async () => ({ changes: 1 })),
-      getFirstAsync: jest.fn(async () => null),
-      getAllAsync: jest.fn(async () => [
+      runAsync: jest.fn(async (_sql: string, ..._params: (string | number | null)[]) => ({ changes: 1 })),
+      getFirstAsync: jest.fn(async <T>(_sql: string, ..._params: (string | number | null)[]): Promise<T | null> => null),
+      getAllAsync: jest.fn(async <T>(_sql: string, ..._params: (string | number | null)[]): Promise<T[]> => ([
         { id: 'a', sessionId: 'sleep-3', startedAtUtc: '2026-11-30T20:00:00.000Z', endedAtUtc: '2026-11-30T20:30:00.000Z', capturedSeconds: 1800, status: 'paused', gapBeforeSeconds: 0, recordingUri: null },
         { id: 'b', sessionId: 'sleep-3', startedAtUtc: '2026-11-30T20:45:00.000Z', endedAtUtc: '2026-11-30T21:00:00.000Z', capturedSeconds: 900, status: 'completed', gapBeforeSeconds: 900, recordingUri: null },
-      ]),
+      ] as unknown as T[])),
     });
     await expect(getCaptureCoverageSummary('sleep-3')).resolves.toMatchObject({
       segmentCount: 2,
