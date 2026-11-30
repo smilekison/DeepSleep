@@ -2,7 +2,7 @@ import * as SQLite from 'expo-sqlite';
 
 export interface StoredSession {
   id: string;
-  status: 'recording' | 'paused' | 'interrupted' | 'completed' | 'failed';
+  status: string;
   startedAtUtc: string | null;
   endedAtUtc: string | null;
   durationSeconds: number;
