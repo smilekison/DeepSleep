@@ -56,7 +56,7 @@ describe('native recording provider', () => {
       (nativeCapture.getSnapshot as jest.Mock).mockResolvedValue({ ...state, status: 'completed' });
     });
     (hasCurrentRecordingConsent as jest.Mock).mockResolvedValue(true);
-    (readRecordingConsent as jest.Mock).mockResolvedValue({ accepted: true, consentVersion: 'v1' });
+    (readRecordingConsent as jest.Mock).mockResolvedValue({ granted: true, consentVersion: 'v1' });
     (AudioModule.getRecordingPermissionsAsync as jest.Mock).mockResolvedValue({ granted: true });
     (AudioModule.requestRecordingPermissionsAsync as jest.Mock).mockResolvedValue({ granted: true });
     (loadLatestSession as jest.Mock).mockResolvedValue(null);

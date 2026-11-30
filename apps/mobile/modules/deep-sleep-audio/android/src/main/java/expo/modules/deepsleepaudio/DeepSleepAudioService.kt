@@ -35,6 +35,7 @@ import org.json.JSONObject
 class DeepSleepAudioService : Service() {
   @Volatile private var running = false
   @Volatile private var paused = false
+  @Volatile private var stopRequested = false
   @Volatile private var recorder: AudioRecord? = null
   @Volatile private var worker: Thread? = null
   private var sessionId: String? = null
@@ -57,7 +58,11 @@ class DeepSleepAudioService : Service() {
   }
 
   private fun startCapture(intent: Intent) {
-    if (running) return
+    if (running) {
+      if (sessionId == intent.getStringExtra(EXTRA_SESSION_ID)) return
+      persist("interrupted", "A different native session is already active.")
+      return
+    }
     val requestedSession = intent.getStringExtra(EXTRA_SESSION_ID) ?: return
     val consentVersion = intent.getStringExtra(EXTRA_CONSENT_VERSION) ?: return
     if (consentVersion.isBlank() || checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
@@ -71,6 +76,7 @@ class DeepSleepAudioService : Service() {
     chunkIndex = 0
     running = true
     paused = false
+    stopRequested = false
     persist("preparing", null)
     try {
       startAsForeground()
@@ -150,7 +156,12 @@ class DeepSleepAudioService : Service() {
           running = false
         }
       }
-      if (used > 0) writeEncryptedChunk(chunk, used)
+      try {
+        if (used > 0 && (stopRequested || running)) writeEncryptedChunk(chunk, used)
+      } catch (error: Throwable) {
+        running = false
+        persist("failed", error.message ?: "Unable to commit the final audio chunk.")
+      }
       audio.release()
       recorder = null
       if (prefs.getString("status", null) == "recording" || prefs.getString("status", null) == "finalising") {
@@ -161,6 +172,8 @@ class DeepSleepAudioService : Service() {
 
   private fun writeEncryptedChunk(buffer: ByteArray, length: Int) {
     val id = sessionId ?: return
+    require(length in 1..CHUNK_BYTES) { "Audio chunk size is outside the permitted range." }
+    require(id.matches(Regex("[A-Za-z0-9_-]{1,80}"))) { "Invalid session identifier." }
     val directory = File(filesDir, "sleep-audio/$id")
     if (!directory.exists() && !directory.mkdirs()) throw IllegalStateException("Unable to create the private audio directory.")
     val nonce = ByteArray(12).also { java.security.SecureRandom().nextBytes(it) }
@@ -181,8 +194,8 @@ class DeepSleepAudioService : Service() {
       throw IllegalStateException("Unable to commit an encrypted audio chunk.")
     }
     val seconds = length.toLong() / (SAMPLE_RATE * 2L)
-    capturedSeconds += seconds
     appendManifest(target.name, seconds, length)
+    capturedSeconds += seconds
     chunkIndex += 1
     persist(if (paused) "paused" else "recording", null)
   }
@@ -220,6 +233,13 @@ class DeepSleepAudioService : Service() {
     if (!running || paused) return
     paused = true
     try { recorder?.stop() } catch (_: Throwable) { }
+    worker?.join(2_000)
+    if (worker?.isAlive == true) {
+      running = false
+      persist("interrupted", "The audio worker did not reach a safe pause boundary.")
+      return
+    }
+    worker = null
     persist("paused", null)
   }
 
@@ -229,6 +249,7 @@ class DeepSleepAudioService : Service() {
       val audio = recorder ?: throw IllegalStateException("The microphone recorder is unavailable.")
       audio.startRecording()
       paused = false
+      startWorker()
       persist("recording", null)
     } catch (error: Throwable) {
       running = false
@@ -244,11 +265,17 @@ class DeepSleepAudioService : Service() {
       return
     }
     persist("finalising", null)
+    stopRequested = true
     running = false
     paused = false
     try { recorder?.stop() } catch (_: Throwable) { }
-    worker?.join(2_000)
-    persist("completed", null)
+    worker?.join(10_000)
+    if (worker?.isAlive == true) {
+      persist("interrupted", "The audio writer did not finish before the stop deadline.")
+    } else {
+      worker = null
+      persist("completed", null)
+    }
     stopForeground(STOP_FOREGROUND_REMOVE)
     stopSelf()
   }

@@ -43,8 +43,11 @@ export default function SessionScreen() {
         <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <Text style={[styles.label, { color: colors.subtle }]}>RECORDING STATUS</Text>
           <Text style={[styles.status, { color: colors.text }]}>{snapshot.status.replace('-', ' ').toUpperCase()}</Text>
+          {snapshot.status === 'recording' ? <Text style={[styles.body, { color: colors.accent }]}>Microphone foreground service active · keep the notification visible</Text> : null}
           <Text style={[styles.timer, { color: colors.accent }]}>{formatDuration(snapshot.durationSeconds)}</Text>
-          <Text style={[styles.body, { color: colors.muted }]}>Elapsed audio recording time. This is not a measurement of how long you slept.</Text>
+          <Text style={[styles.body, { color: colors.muted }]}>Elapsed committed audio time. This is not a measurement of how long you slept.</Text>
+          {snapshot.lastCommittedAudioAtUtc ? <Text style={[styles.body, { color: colors.muted }]}>Last secure audio chunk: {new Date(snapshot.lastCommittedAudioAtUtc).toLocaleTimeString()}</Text> : null}
+          {snapshot.gapCount > 0 ? <Text style={styles.error}>Capture warnings: {snapshot.gapCount}. Review this session before relying on its coverage.</Text> : null}
           <Pressable disabled={busy || snapshot.status === 'preparing' || snapshot.status === 'finalising'} accessibilityRole="button" onPress={() => void runAction(primaryAction)} style={[styles.button, (busy || snapshot.status === 'preparing' || snapshot.status === 'finalising') && styles.disabled]}>
             <Text style={styles.buttonText}>{busy ? 'Please wait…' : primaryLabel}</Text>
           </Pressable>
@@ -56,7 +59,7 @@ export default function SessionScreen() {
             <Text style={[styles.savedTitle, { color: colors.text }]}>Recording saved on this device</Text>
             <Text style={[styles.body, { color: colors.muted }]}>Duration: {formatDuration(snapshot.durationSeconds)}</Text>
             <Text style={[styles.path, { color: colors.subtle }]} numberOfLines={3}>{snapshot.recordingUri ?? 'Recording file path unavailable'}</Text>
-            <Text style={[styles.body, { color: colors.muted }]}>Snoring and environmental sound analysis is not yet connected. This file is an audio recording, not a verified snoring report.</Text>
+            <Text style={[styles.body, { color: colors.muted }]}>Snoring and environmental sound analysis is not yet connected. Encrypted native audio chunks are stored locally; no audio is uploaded.</Text>
           </View>
         ) : null}
         <Link href="/report" style={styles.link}>View session report</Link>

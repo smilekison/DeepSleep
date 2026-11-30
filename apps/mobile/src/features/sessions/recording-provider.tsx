@@ -133,7 +133,7 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
       const granted = permission.granted ? permission : await AudioModule.requestRecordingPermissionsAsync();
       if (!granted.granted) throw new Error('Microphone permission is required to record a sleep session.');
       const consent = await readRecordingConsent();
-      if (!consent?.accepted || !consent.consentVersion) throw new Error('Current recording consent could not be verified.');
+      if (!consent?.granted || !consent.consentVersion) throw new Error('Current recording consent could not be verified.');
       await saveSessionRecord({ ...preparing, recordingUri: null });
       await nativeCapture.start(preparing.sessionId!, consent.consentVersion);
       const native = await nativeCapture.getSnapshot();

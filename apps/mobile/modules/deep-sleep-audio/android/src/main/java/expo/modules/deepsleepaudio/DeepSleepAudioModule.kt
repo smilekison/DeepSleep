@@ -29,9 +29,33 @@ class DeepSleepAudioModule : Module() {
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(intent) else context.startService(intent)
     }
 
-    AsyncFunction("pause") { command(DeepSleepAudioService.ACTION_PAUSE) }
-    AsyncFunction("resume") { command(DeepSleepAudioService.ACTION_RESUME) }
-    AsyncFunction("stop") { command(DeepSleepAudioService.ACTION_STOP) }
+    AsyncFunction("pause") {
+      command(DeepSleepAudioService.ACTION_PAUSE)
+      awaitServiceState("paused")
+    }
+    AsyncFunction("resume") {
+      command(DeepSleepAudioService.ACTION_RESUME)
+      awaitServiceState("recording")
+    }
+    AsyncFunction("stop") {
+      command(DeepSleepAudioService.ACTION_STOP)
+      awaitServiceState("completed")
+    }
+  }
+
+  private suspend fun awaitServiceState(expected: String) {
+    val context = appContext.reactContext ?: throw IllegalStateException("React context is unavailable.")
+    repeat(100) {
+      val snapshot = DeepSleepAudioService.snapshot(context)
+      val status = snapshot["status"] as? String
+      if (status == expected) return
+      if (status == "failed" || status == "interrupted") {
+        val reason = snapshot["reason"] as? String
+        throw IllegalStateException(reason ?: "Native audio service entered $status.")
+      }
+      kotlinx.coroutines.delay(50)
+    }
+    throw IllegalStateException("Native audio service did not reach $expected before the command deadline.")
   }
 
   private fun command(action: String) {
