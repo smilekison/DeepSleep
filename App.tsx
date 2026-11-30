@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useState } from 'react';
 import {
   SafeAreaView,
@@ -8,8 +9,15 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import {
+  assertRecordingConsent,
+  createRecordingConsent,
+  type RecordingConsent,
+} from './src/domain/privacy/consent';
 import { nativeAudioCapture } from './src/platform/audio/nativeAudioCapture';
 import type { CaptureSnapshot } from './src/platform/audio/audioCapture';
+
+const CONSENT_STORAGE_KEY = 'deepsleep.recording-consent.v1';
 
 export default function App(): React.JSX.Element {
   const [capture, setCapture] = useState<CaptureSnapshot>({
@@ -20,9 +28,25 @@ export default function App(): React.JSX.Element {
     capturedSeconds: 0,
     gapCount: 0,
   });
+  const [consent, setConsent] = useState<RecordingConsent | null>(null);
+  const [consentLoaded, setConsentLoaded] = useState(false);
 
   useEffect(() => {
     let mounted = true;
+    void AsyncStorage.getItem(CONSENT_STORAGE_KEY)
+      .then((stored) => {
+        if (!mounted || !stored) return;
+        const parsed = JSON.parse(stored) as RecordingConsent;
+        assertRecordingConsent(parsed);
+        setConsent(parsed);
+      })
+      .catch(() => {
+        if (mounted) setConsent(null);
+      })
+      .finally(() => {
+        if (mounted) setConsentLoaded(true);
+      });
+
     void nativeAudioCapture.getSnapshot().then((snapshot) => {
       if (mounted) setCapture(snapshot);
     });
@@ -33,13 +57,28 @@ export default function App(): React.JSX.Element {
     };
   }, []);
 
+  const grantRecordingConsent = async (): Promise<void> => {
+    const record = createRecordingConsent(true, new Date().toISOString());
+    await AsyncStorage.setItem(CONSENT_STORAGE_KEY, JSON.stringify(record));
+    setConsent(record);
+  };
+
+  const withdrawRecordingConsent = async (): Promise<void> => {
+    if (capture.status === 'recording' || capture.status === 'paused') {
+      await nativeAudioCapture.stop().catch(() => undefined);
+    }
+    await AsyncStorage.removeItem(CONSENT_STORAGE_KEY);
+    setConsent(null);
+  };
+
   const beginSession = async (): Promise<void> => {
     try {
-      await nativeAudioCapture.start(`session-${Date.now()}`);
+      if (!consent) throw new Error('Review and accept the recording disclosure first.');
+      assertRecordingConsent(consent);
+      await nativeAudioCapture.start(`session-${Date.now()}`, consent);
     } catch (error) {
       setCapture((current) => ({
         ...current,
-        status: 'unavailable',
         reason: error instanceof Error ? error.message : 'Unable to start recording.',
       }));
     }
@@ -55,29 +94,68 @@ export default function App(): React.JSX.Element {
           Review overnight sound patterns with private, on-device processing.
         </Text>
 
-        <View style={styles.sessionCard}>
-          <Text style={styles.cardLabel}>RECORDING STATUS</Text>
-          <Text style={styles.status}>{capture.status.toUpperCase()}</Text>
-          <Text style={styles.detail}>
-            {capture.reason ??
-              'Microphone capture will only be available after the disclosure, consent and native recording service are implemented.'}
-          </Text>
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityLabel="Start a sleep tracking session"
-            disabled={capture.status === 'recording' || capture.status === 'preparing'}
-            onPress={() => void beginSession()}
-            style={styles.primaryButton}>
-            <Text style={styles.primaryButtonText}>Start a session</Text>
-          </TouchableOpacity>
-        </View>
+        {!consentLoaded ? (
+          <View style={styles.sessionCard}>
+            <Text style={styles.detail}>Loading your privacy choices…</Text>
+          </View>
+        ) : consent ? (
+          <View style={styles.sessionCard}>
+            <Text style={styles.cardLabel}>RECORDING STATUS</Text>
+            <Text style={styles.status}>{capture.status.toUpperCase()}</Text>
+            <Text style={styles.detail}>
+              {capture.reason ??
+                'Your recording disclosure has been accepted. Microphone permission is still requested by the operating system when recording is implemented.'}
+            </Text>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Start a sleep tracking session"
+              disabled={capture.status === 'recording' || capture.status === 'preparing'}
+              onPress={() => void beginSession()}
+              style={styles.primaryButton}>
+              <Text style={styles.primaryButtonText}>Start a session</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              accessibilityRole="button"
+              onPress={() => void withdrawRecordingConsent()}
+              style={styles.secondaryButton}>
+              <Text style={styles.secondaryButtonText}>Withdraw recording consent</Text>
+            </TouchableOpacity>
+          </View>
+        ) : (
+          <View style={styles.sessionCard}>
+            <Text style={styles.cardLabel}>BEFORE YOU RECORD</Text>
+            <Text style={styles.sectionTitle}>Your microphone. Your choice.</Text>
+            <Text style={styles.detail}>
+              DeepSleep uses your microphone during a session to analyse overnight sounds and
+              identify possible snoring events. Audio may also capture people or sounds nearby,
+              so only record where you have the right to do so.
+            </Text>
+            <Text style={styles.detail}>
+              Phase 1 is designed to process audio on this device. DeepSleep does not upload raw
+              recordings, use them for advertising, train models with them, or share them for
+              research. You can stop recording and withdraw this choice. Your phone may separately
+              ask for microphone permission.
+            </Text>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="I agree to overnight sound analysis"
+              onPress={() => void grantRecordingConsent()}
+              style={styles.primaryButton}>
+              <Text style={styles.primaryButtonText}>I agree and continue</Text>
+            </TouchableOpacity>
+            <Text style={styles.finePrint}>
+              This choice is specific to overnight sound analysis. It is not acceptance of the
+              Terms of Service or permission for optional analytics or research.
+            </Text>
+          </View>
+        )}
 
         <View style={styles.privacyCard}>
           <Text style={styles.privacyTitle}>Private by default</Text>
           <Text style={styles.detail}>
-            Phase 1 is designed for local-only recording. Audio will not be uploaded to a DeepSleep
-            server. A persistent recording indicator, clear stop action and encrypted local storage
-            are release requirements.
+            Encrypted local audio storage, a persistent recording indicator, a clear stop action
+            and verified deletion are mandatory release requirements. Native capture is not yet
+            available in this development build.
           </Text>
         </View>
 
@@ -106,6 +184,7 @@ const styles = StyleSheet.create({
   },
   cardLabel: { color: '#71817B', fontSize: 11, fontWeight: '700', letterSpacing: 1.5 },
   status: { color: '#1D3D32', fontSize: 23, fontWeight: '700', marginTop: 14 },
+  sectionTitle: { color: '#1D3D32', fontSize: 22, fontWeight: '700', marginTop: 12 },
   detail: { color: '#65736E', fontSize: 14, lineHeight: 21, marginTop: 10 },
   primaryButton: {
     backgroundColor: '#1F5947',
@@ -115,6 +194,8 @@ const styles = StyleSheet.create({
     marginTop: 22,
   },
   primaryButtonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
+  secondaryButton: { alignItems: 'center', paddingVertical: 14, marginTop: 8 },
+  secondaryButtonText: { color: '#52675E', fontSize: 14, fontWeight: '600' },
   privacyCard: {
     backgroundColor: '#EAF1ED',
     borderRadius: 20,
@@ -122,5 +203,6 @@ const styles = StyleSheet.create({
     marginTop: 16,
   },
   privacyTitle: { color: '#1D4939', fontSize: 17, fontWeight: '700' },
+  finePrint: { color: '#7B8983', fontSize: 11, lineHeight: 16, marginTop: 14 },
   footer: { color: '#7B8983', fontSize: 12, lineHeight: 18, marginTop: 26 },
 });
