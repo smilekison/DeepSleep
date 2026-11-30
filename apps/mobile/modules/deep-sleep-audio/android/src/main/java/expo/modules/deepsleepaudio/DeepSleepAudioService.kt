@@ -63,7 +63,7 @@ class DeepSleepAudioService : Service() {
   private fun startCapture(intent: Intent) {
     if (running || paused) {
       if (sessionId == intent.getStringExtra(EXTRA_SESSION_ID)) return
-      persist("interrupted", "A different native session is already active.")
+      prefs.edit().putString("reason", "A different native session is already active.").apply()
       return
     }
     val requestedSession = intent.getStringExtra(EXTRA_SESSION_ID) ?: return

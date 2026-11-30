@@ -80,15 +80,16 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
       if (!mounted) return;
       setPreferences({ maxSessionDurationHours: settings.maxSessionDurationHours });
       if (native.status === 'recording' || native.status === 'paused' || native.status === 'interrupted') {
+        const matchingSavedSession = saved?.id === native.sessionId ? saved : null;
         const fallback: RecordingSnapshot = {
           ...initialSnapshot,
-          sessionId: saved?.id ?? native.sessionId,
-          startedAtUtc: saved?.startedAtUtc ?? native.startedAtUtc,
-          durationSeconds: saved?.durationSeconds ?? 0,
+          sessionId: matchingSavedSession?.id ?? native.sessionId,
+          startedAtUtc: matchingSavedSession?.startedAtUtc ?? native.startedAtUtc,
+          durationSeconds: matchingSavedSession?.durationSeconds ?? 0,
         };
         const restored = fromNativeSnapshot(native, fallback);
-        if (!restored.sessionId || restored.sessionId !== native.sessionId) {
-          setSnapshot({ ...restored, status: 'interrupted', error: 'Native capture does not match the stored session. It has not been resumed.' });
+        if (!matchingSavedSession || !restored.sessionId || restored.sessionId !== native.sessionId) {
+          setSnapshot({ ...restored, status: 'interrupted', error: 'Native capture does not match the stored SQLite session. It has not been resumed.' });
           return;
         }
         await saveSessionRecord({ ...restored, status: restored.status, endedAtUtc: null, recordingUri: null });

@@ -48,9 +48,11 @@ class DeepSleepAudioModule : Module() {
     AsyncFunction("deleteSession") { sessionId: String ->
       val context = appContext.reactContext ?: throw IllegalStateException("React context is unavailable.")
       val snapshot = DeepSleepAudioService.snapshot(context)
-      require(snapshot["sessionId"] != sessionId || snapshot["status"] == "idle" ||
-        snapshot["status"] == "completed" || snapshot["status"] == "failed" || snapshot["status"] == "interrupted") {
-        "Stop this session before deleting its audio."
+      if (snapshot["sessionId"] == sessionId) {
+        require(snapshot["status"] != "recording" && snapshot["status"] != "paused" &&
+          snapshot["status"] != "preparing" && snapshot["status"] != "finalising") {
+          "Stop this session before deleting its audio."
+        }
       }
       check(DeepSleepAudioService.deleteSession(context, sessionId)) {
         "Unable to delete all encrypted audio chunks for this session."
