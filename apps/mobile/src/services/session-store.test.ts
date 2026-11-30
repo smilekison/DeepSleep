@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it } from '@jest/globals';
 import * as SQLite from 'expo-sqlite';
 import { deleteSessionAndAudio, getCaptureCoverageSummary, listCaptureSegments, listRecentSessions, loadLatestSession, saveCaptureSegment, saveSessionRecord } from './session-store';
 import { deleteRecordingFile } from './recording-files';
@@ -34,14 +34,13 @@ describe('local session metadata repository', () => {
       endedAtUtc: null,
       durationSeconds: 0,
       recordingUri: null,
-      error: null,
     })).resolves.toBeUndefined();
   });
 
   it('deletes the local file before deleting its session metadata', async () => {
     const getFirstAsync = jest.fn(async (_sql: string, id?: string) => id ? ({ recordingUri: 'file:///app/deepsleep/night.m4a' }) : null);
     const runAsync = jest.fn(async () => ({ changes: 1 }));
-    (SQLite.openDatabaseAsync as jest.Mock).mockResolvedValue({
+    (SQLite.openDatabaseAsync as jest.MockedFunction<any>).mockResolvedValue({
       execAsync: jest.fn(async () => undefined),
       runAsync,
       getFirstAsync,
@@ -55,13 +54,13 @@ describe('local session metadata repository', () => {
   it('keeps session metadata when file deletion fails', async () => {
     const getFirstAsync = jest.fn(async (_sql: string, id?: string) => id ? ({ recordingUri: 'file:///app/deepsleep/night.m4a' }) : null);
     const runAsync = jest.fn(async () => ({ changes: 1 }));
-    (SQLite.openDatabaseAsync as jest.Mock).mockResolvedValue({
+    (SQLite.openDatabaseAsync as jest.MockedFunction<any>).mockResolvedValue({
       execAsync: jest.fn(async () => undefined),
       runAsync,
       getFirstAsync,
       getAllAsync: jest.fn(async () => []),
     });
-    (deleteRecordingFile as jest.Mock).mockResolvedValue(false);
+    (deleteRecordingFile as jest.MockedFunction<any>).mockResolvedValue(false);
     await expect(deleteSessionAndAudio('sleep-2')).resolves.toEqual({ deleted: false, fileDeleted: false });
     expect(runAsync).not.toHaveBeenCalledWith('DELETE FROM sleep_sessions WHERE id = ?', 'sleep-2');
   });
@@ -79,7 +78,7 @@ describe('local session metadata repository', () => {
 
   it('reads capture segments for a session in chronological order', async () => {
     const segments = [{ id: 'seg-1', sessionId: 'sleep-1', startedAtUtc: '2026-11-30T20:00:00.000Z', endedAtUtc: null, capturedSeconds: 12, status: 'recording', gapBeforeSeconds: 0, recordingUri: null }];
-    (SQLite.openDatabaseAsync as jest.Mock).mockResolvedValue({
+    (SQLite.openDatabaseAsync as jest.MockedFunction<any>).mockResolvedValue({
       execAsync: jest.fn(async () => undefined),
       runAsync: jest.fn(async () => ({ changes: 1 })),
       getFirstAsync: jest.fn(async () => null),
@@ -89,7 +88,7 @@ describe('local session metadata repository', () => {
   });
 
   it('returns unknown coverage when no capture segments exist', async () => {
-    (SQLite.openDatabaseAsync as jest.Mock).mockResolvedValue({
+    (SQLite.openDatabaseAsync as jest.MockedFunction<any>).mockResolvedValue({
       execAsync: jest.fn(async () => undefined),
       runAsync: jest.fn(async () => ({ changes: 1 })),
       getFirstAsync: jest.fn(async () => null),
@@ -104,7 +103,7 @@ describe('local session metadata repository', () => {
   });
 
   it('calculates measured capture coverage and leaves gaps explicit', async () => {
-    (SQLite.openDatabaseAsync as jest.Mock).mockResolvedValue({
+    (SQLite.openDatabaseAsync as jest.MockedFunction<any>).mockResolvedValue({
       execAsync: jest.fn(async () => undefined),
       runAsync: jest.fn(async () => ({ changes: 1 })),
       getFirstAsync: jest.fn(async () => null),

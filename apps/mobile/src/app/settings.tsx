@@ -240,5 +240,7 @@ const styles = StyleSheet.create({
   disabled: { opacity: 0.5 },
   saveText: { color: '#FFFFFF', fontWeight: '700', fontSize: 14 },
   link: { color: '#245A48', fontSize: 13, fontWeight: '700', marginTop: 20 },
+  withdrawButton: { borderWidth: 1, borderColor: '#D9A39B', borderRadius: 12, padding: 13, marginTop: 16, alignItems: 'center' },
+  withdrawText: { color: '#A13E32', fontSize: 12, fontWeight: '700', textAlign: 'center' },
   note: { color: '#87958D', fontSize: 10, lineHeight: 16, marginTop: 14 },
 });

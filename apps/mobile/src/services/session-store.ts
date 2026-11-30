@@ -236,7 +236,7 @@ export async function getCaptureCoverageSummary(sessionId: string): Promise<Capt
   const ordered = [...segments].sort((a, b) => Date.parse(a.startedAtUtc) - Date.parse(b.startedAtUtc));
   const capturedSeconds = ordered.reduce((total, segment) => total + Math.max(0, segment.capturedSeconds), 0);
   const gaps = ordered.reduce((total, segment) => total + Math.max(0, segment.gapBeforeSeconds), 0);
-  const firstStart = ordered[0].startedAtUtc;
+  const firstStart = ordered[0]?.startedAtUtc ?? null;
   const lastEnd = ordered.reduce<string | null>((latest, segment) => {
     const candidate = segment.endedAtUtc;
     if (!candidate) return latest;
