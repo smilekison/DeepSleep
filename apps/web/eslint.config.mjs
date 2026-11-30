@@ -1,8 +1,17 @@
-import { dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { FlatCompat } from '@eslint/eslintrc';
+import js from '@eslint/js';
+import next from 'eslint-config-next';
+import globals from 'globals';
+import tseslint from 'typescript-eslint';
 
-const compat = new FlatCompat({ baseDirectory: dirname(fileURLToPath(import.meta.url)) });
-export default [...compat.extends('next/core-web-vitals', 'next/typescript'), {
-  ignores: ['.next/**', 'node_modules/**', 'next-env.d.ts'],
-}];
+export default tseslint.config(
+  { ignores: ['**/.next/**', '**/node_modules/**', '**/next-env.d.ts'] },
+  js.configs.recommended,
+  ...tseslint.configs.recommended,
+  ...next,
+  {
+    files: ['**/*.{js,mjs,ts,tsx}'],
+    languageOptions: {
+      globals: { ...globals.browser, ...globals.node },
+    },
+  },
+);
