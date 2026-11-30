@@ -14,17 +14,11 @@ const emitter = nativeModule ? new NativeEventEmitter(NativeModules.DeepSleepAud
 
 export const nativeCapture: NativeCapturePort = {
   async getSnapshot() {
-    if (!nativeModule) {
-      return {
-        status: 'unavailable',
-        sessionId: null,
-        startedAtUtc: null,
-        lastCommittedAudioAtUtc: null,
-        capturedSeconds: 0,
-        gapCount: 0,
-        reason: `Native audio capture is not installed for ${Platform.OS} yet.`,
-      };
-    }
+    if (!nativeModule) return {
+      status: 'unavailable', sessionId: null, startedAtUtc: null,
+      lastCommittedAudioAtUtc: null, capturedSeconds: 0, gapCount: 0,
+      reason: `Native audio capture is not installed for ${Platform.OS} yet.`,
+    };
     return nativeModule.getSnapshot();
   },
   async start(sessionId, consentVersion) {
@@ -45,7 +39,10 @@ export const nativeCapture: NativeCapturePort = {
   },
   subscribe(listener) {
     if (!emitter) return () => undefined;
-    const subscription = emitter.addListener('DeepSleepCaptureStatus', listener);
+    // React Native exposes an untyped event payload; narrow it at this native boundary.
+    const subscription = emitter.addListener('DeepSleepCaptureStatus', (payload: object) => {
+      listener(payload as CaptureSnapshot);
+    });
     return () => subscription.remove();
   },
 };
