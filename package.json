@@ -20,7 +20,11 @@
     "doctor": "npm run doctor --workspace @deepsleep/mobile",
     "web:build": "npm run build --workspace @deepsleep/web",
     "mobile:android": "npm run android --workspace @deepsleep/mobile",
-    "mobile:ios": "npm run ios --workspace @deepsleep/mobile"
+    "mobile:ios": "npm run ios --workspace @deepsleep/mobile",
+    "test:mobile": "npm run test --workspace @deepsleep/mobile",
+    "test:web": "npm run test --workspace @deepsleep/web",
+    "typecheck:mobile": "npm run typecheck --workspace @deepsleep/mobile",
+    "typecheck:web": "npm run typecheck --workspace @deepsleep/web"
   },
   "devDependencies": {
     "prettier": "^3.6.2",
