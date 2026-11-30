@@ -14,9 +14,10 @@ describe('recording consent', () => {
 
   it('blocks recording when consent is absent, withdrawn or stale', () => {
     expect(() => assertRecordingConsent(null)).toThrow();
-    expect(() => assertRecordingConsent(
-      createRecordingConsent(false, '2026-01-01T20:00:00.000Z'),
-    )).toThrow();
+    const withdrawn = createRecordingConsent(false, '2026-01-01T20:00:00.000Z');
+    expect(withdrawn.grantedAtUtc).toBeNull();
+    expect(withdrawn.withdrawnAtUtc).toBe('2026-01-01T20:00:00.000Z');
+    expect(() => assertRecordingConsent(withdrawn)).toThrow();
     expect(() => assertRecordingConsent({
       ...createRecordingConsent(true, '2026-01-01T20:00:00.000Z'),
       consentVersion: '0.9.0',
