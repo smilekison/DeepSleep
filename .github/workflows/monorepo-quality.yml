@@ -17,7 +17,7 @@ concurrency:
 jobs:
   quality:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 35
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -25,15 +25,21 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22.13.0
-      - name: Install dependencies
+      - name: Install workspace dependencies
         run: npm install --no-audit --no-fund
-      - name: Check formatting
-        run: npm run format:check
-      - name: Typecheck all workspaces
+      - name: Guard synchronous React Native renderHook usage
+        run: |
+          if grep -R -nE 'await[[:space:]]+renderHook\(' apps/mobile/src --include='*.test.ts' --include='*.test.tsx'; then
+            echo "renderHook from @testing-library/react-native is synchronous; remove the await."
+            exit 1
+          fi
+      - name: Type-check all workspaces
         run: npm run typecheck
       - name: Lint all workspaces
         run: npm run lint
-      - name: Run all unit tests
+      - name: Unit tests
         run: npm test
-      - name: Build web progress workspace
+      - name: Format check
+        run: npm run format:check
+      - name: Build web dashboard
         run: npm run web:build
