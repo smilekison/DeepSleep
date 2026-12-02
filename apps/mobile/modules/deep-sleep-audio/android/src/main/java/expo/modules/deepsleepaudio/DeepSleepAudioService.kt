@@ -266,6 +266,8 @@ class DeepSleepAudioService : Service() {
     try {
       detector.finish().forEach { appendSoundEvent(it) }
     } catch (error: Throwable) {
+      try { detector.close() } catch (_: Throwable) { }
+      soundDetector = null
       prefs.edit().putString("detectionStatus", "unavailable")
         .putString("detectionReason", error.message ?: "Sound-event finalisation failed.")
         .apply()
