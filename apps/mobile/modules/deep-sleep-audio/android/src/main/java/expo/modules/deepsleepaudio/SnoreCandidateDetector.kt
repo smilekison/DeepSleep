@@ -106,7 +106,7 @@ internal class SnoreCandidateDetector(
       sampleEnergy += value * value
     }
     if (sampleEnergy <= 1.0) return 0.0
-    for (lag in minLag..maxLag) {
+    for (lag in minLag..maxLag step 4) {
       var cross = 0.0
       var leftEnergy = 0.0
       var rightEnergy = 0.0
@@ -117,7 +117,7 @@ internal class SnoreCandidateDetector(
         cross += left * right
         leftEnergy += left * left
         rightEnergy += right * right
-        i += 1
+        i += 4
       }
       val denominator = sqrt(leftEnergy * rightEnergy)
       if (denominator > 0.0) best = maxOf(best, abs(cross / denominator))

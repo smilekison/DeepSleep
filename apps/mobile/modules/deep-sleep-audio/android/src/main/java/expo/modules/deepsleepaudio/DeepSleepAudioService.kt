@@ -145,6 +145,7 @@ class DeepSleepAudioService : Service() {
           if (paused) {
             // Stop the active read before joining the worker; commit data up to this boundary.
             if (count > 0) {
+              snoreDetector.accept(readBuffer, count, System.currentTimeMillis()).forEach { appendSnoreCandidate(it) }
               val copy = minOf(count, chunk.size - used)
               System.arraycopy(readBuffer, 0, chunk, used, copy)
               used += copy
