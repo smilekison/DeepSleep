@@ -44,11 +44,11 @@ jobs:
       - name: Install workspace dependencies
         run: npm install --no-audit --no-fund
       - name: Type-check workspaces
-        run: npm run typecheck
+        run: npm run typecheck:mobile
       - name: Lint workspaces
-        run: npm run lint
+        run: npm run lint --workspace @deepsleep/mobile
       - name: Run unit tests
-        run: npm test
+        run: npm run test:mobile
       - name: Verify formatting
         run: npm run format:check
 
