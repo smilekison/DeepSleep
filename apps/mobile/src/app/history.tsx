@@ -27,7 +27,7 @@ export default function HistoryScreen() {
       const recent = await listRecentSessions(7);
       setSessions(recent);
       const counts = await Promise.all(recent.map(async (session) => {
-        const events = await nativeCapture.getSnoreCandidates(session.id);
+        const events = await nativeCapture.getSnoreCandidates(session.id).catch(() => []);
         return [session.id, { total: events.length, reviewed: events.filter((event) => event.reviewState !== 'unreviewed').length }] as const;
       }));
       setCandidateCounts(Object.fromEntries(counts));
