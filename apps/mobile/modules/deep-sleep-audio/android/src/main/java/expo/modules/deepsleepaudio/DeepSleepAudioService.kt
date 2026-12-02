@@ -281,7 +281,7 @@ class DeepSleepAudioService : Service() {
     val target = File(directory, "events.json")
     val events = if (target.exists()) JSONArray(target.readText()) else JSONArray()
     events.put(JSONObject()
-      .put("id", "candidate-${events.length() + 1}")
+      .put("id", candidate.id)
       .put("type", candidate.type)
       .put("label", candidate.label)
       .put("startedAtUtc", candidate.startedAtUtc)
