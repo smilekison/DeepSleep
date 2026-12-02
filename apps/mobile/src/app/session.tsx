@@ -44,6 +44,8 @@ export default function SessionScreen() {
           <Text style={[styles.label, { color: colors.subtle }]}>RECORDING STATUS</Text>
           <Text style={[styles.status, { color: colors.text }]}>{snapshot.status.replace('-', ' ').toUpperCase()}</Text>
           {snapshot.status === 'recording' ? <Text style={[styles.body, { color: colors.accent }]}>Microphone foreground service active · keep the notification visible</Text> : null}
+          {snapshot.status === 'recording' && snapshot.detectionStatus === 'ready' ? <Text style={[styles.body, { color: colors.accent }]}>On-device YAMNet sound analysis active · audio remains on this device</Text> : null}
+          {snapshot.status === 'recording' && snapshot.detectionStatus === 'unavailable' ? <Text accessibilityRole="alert" style={styles.error}>Audio recording continues, but sound analysis is unavailable: {snapshot.detectionReason ?? 'the model could not be loaded.'}</Text> : null}
           <Text style={[styles.timer, { color: colors.accent }]}>{formatDuration(snapshot.durationSeconds)}</Text>
           <Text style={[styles.body, { color: colors.muted }]}>Elapsed committed audio time. This is not a measurement of how long you slept.</Text>
           {snapshot.lastCommittedAudioAtUtc ? <Text style={[styles.body, { color: colors.muted }]}>Last secure audio chunk: {new Date(snapshot.lastCommittedAudioAtUtc).toLocaleTimeString()}</Text> : null}
@@ -59,7 +61,7 @@ export default function SessionScreen() {
             <Text style={[styles.savedTitle, { color: colors.text }]}>Recording saved on this device</Text>
             <Text style={[styles.body, { color: colors.muted }]}>Duration: {formatDuration(snapshot.durationSeconds)}</Text>
             <Text style={[styles.path, { color: colors.subtle }]} numberOfLines={3}>{snapshot.recordingUri ?? 'Recording file path unavailable'}</Text>
-            <Text style={[styles.body, { color: colors.muted }]}>Possible snore-like sound candidates are analysed on this device and shown in your session report. This first-pass heuristic can produce false positives and is not a medical assessment. Encrypted audio stays on this device; no audio is uploaded.</Text>
+            <Text style={[styles.body, { color: colors.muted }]}>YAMNet analyses short audio windows on this device and reports possible snoring and environmental sound events in your session report. Model scores are not calibrated medical probabilities and are not a medical assessment. Encrypted audio stays on this device; no audio is uploaded.</Text>
           </View>
         ) : null}
         <Link href="/report" style={styles.link}>View session report</Link>

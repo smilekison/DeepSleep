@@ -4,7 +4,7 @@ import { useRecordingSession } from '@/features/sessions/use-recording-session';
 import { useLocalSearchParams } from 'expo-router';
 import { getCaptureCoverageSummary, getSessionById, type CaptureCoverageSummary, type StoredSession } from '@/services/session-store';
 import { useAppTheme } from '@/theme/use-app-theme';
-import { nativeCapture, type SnoreCandidateEvent } from '@/platform/audio/native-capture';
+import { nativeCapture, type SoundEvent } from '@/platform/audio/native-capture';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -24,7 +24,7 @@ export default function ReportScreen() {
   const [storedSession, setStoredSession] = useState<StoredSession | null>(null);
   const [coverage, setCoverage] = useState<CaptureCoverageSummary | null>(null);
   const [coverageError, setCoverageError] = useState<string | null>(null);
-  const [candidates, setCandidates] = useState<SnoreCandidateEvent[]>([]);
+  const [candidates, setCandidates] = useState<SoundEvent[]>([]);
   const [reviewingId, setReviewingId] = useState<string | null>(null);
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
@@ -58,7 +58,7 @@ export default function ReportScreen() {
     try {
       const [summary, detected] = await Promise.all([
         getCaptureCoverageSummary(sessionId),
-        nativeCapture.getSnoreCandidates(sessionId),
+        nativeCapture.getSoundEvents(sessionId),
       ]);
       setCoverage(summary);
       setCandidates(detected);
@@ -74,7 +74,7 @@ export default function ReportScreen() {
     setReviewingId(eventId);
     setReviewError(null);
     try {
-      setCandidates(await nativeCapture.updateSnoreCandidateReview(sessionId, eventId, reviewState));
+      setCandidates(await nativeCapture.updateSoundEventReview(sessionId, eventId, reviewState));
     } catch (cause) {
       setReviewError(cause instanceof Error ? cause.message : 'The event review could not be saved.');
     } finally {
@@ -90,9 +90,9 @@ export default function ReportScreen() {
     setExportError(null);
     try {
       const rows: string[][] = [
-        ['recordType', 'sessionId', 'startedAtUtc', 'endedAtUtc', 'durationSeconds', 'capturedSeconds', 'gapSeconds', 'eventId', 'eventStartedAtUtc', 'eventEndedAtUtc', 'eventDurationMs', 'heuristicScore', 'reviewState'],
+        ['recordType', 'sessionId', 'startedAtUtc', 'endedAtUtc', 'durationSeconds', 'capturedSeconds', 'gapSeconds', 'eventId', 'eventStartedAtUtc', 'eventEndedAtUtc', 'eventDurationMs', 'modelScore', 'reviewState'],
         ['session', sessionId, sessionStartedAtUtc ?? '', sessionEndedAtUtc ?? '', String(sessionDurationSeconds), String(coverage?.capturedSeconds ?? 0), String(coverage?.gapSeconds ?? 0), '', '', '', '', '', ''],
-        ...candidates.map((event) => ['sound_event', sessionId, '', '', '', '', '', event.id, event.startedAtUtc, event.endedAtUtc, String(event.durationMs), String(event.confidence), event.reviewState]),
+        ...candidates.map((event) => ['sound_event', sessionId, '', '', '', '', '', event.id, event.startedAtUtc, event.endedAtUtc, String(event.durationMs), String(event.score), event.reviewState]),
       ];
       const csv = rows.map((row) => row.map((value) => '"' + value.replace(/"/g, '""') + '"').join(',')).join('\n');
       const root = FileSystem.cacheDirectory ?? FileSystem.documentDirectory;
@@ -114,8 +114,8 @@ export default function ReportScreen() {
     setExportError(null);
     try {
       const safe = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-      const eventRows = candidates.map((event) => '<tr><td>' + safe(new Date(event.startedAtUtc).toLocaleString()) + '</td><td>' + (event.durationMs / 1000).toFixed(1) + ' s</td><td>' + Math.round(event.confidence * 100) + '%</td><td>' + safe(event.reviewState) + '</td></tr>').join('');
-      const html = '<html><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{font-family:Arial,sans-serif;padding:28px;color:#20372B}h1{font-size:24px}p{line-height:1.5;color:#52645A}.grid{display:flex;gap:12px;flex-wrap:wrap}.metric{border:1px solid #DCE5DF;border-radius:10px;padding:12px;min-width:130px}table{width:100%;border-collapse:collapse;margin-top:18px}td,th{padding:9px;border-bottom:1px solid #DCE5DF;text-align:left;font-size:12px}.note{margin-top:24px;font-size:11px}</style></head><body><h1>DeepSleep session report</h1><p>Session ' + safe(sessionId) + '</p><div class="grid"><div class="metric">Recording time<br><b>' + formatDuration(sessionDurationSeconds) + '</b></div><div class="metric">Captured audio<br><b>' + formatDuration(coverage?.capturedSeconds ?? 0) + '</b></div><div class="metric">Known gaps<br><b>' + formatDuration(coverage?.gapSeconds ?? 0) + '</b></div></div><h2>Possible snore-like candidates</h2><table><thead><tr><th>Start</th><th>Duration</th><th>Heuristic score</th><th>Review</th></tr></thead><tbody>' + eventRows + '</tbody></table><p class="note">The detector is a heuristic, not a trained or clinically validated model. Candidate events may be false positives. Recording time is not sleep duration. DeepSleep does not diagnose sleep apnoea or other medical conditions. Audio is not included in this report.</p></body></html>';
+      const eventRows = candidates.map((event) => '<tr><td>' + safe(new Date(event.startedAtUtc).toLocaleString()) + '</td><td>' + (event.durationMs / 1000).toFixed(1) + ' s</td><td>' + Math.round(event.score * 100) + '%</td><td>' + safe(event.reviewState) + '</td></tr>').join('');
+      const html = '<html><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{font-family:Arial,sans-serif;padding:28px;color:#20372B}h1{font-size:24px}p{line-height:1.5;color:#52645A}.grid{display:flex;gap:12px;flex-wrap:wrap}.metric{border:1px solid #DCE5DF;border-radius:10px;padding:12px;min-width:130px}table{width:100%;border-collapse:collapse;margin-top:18px}td,th{padding:9px;border-bottom:1px solid #DCE5DF;text-align:left;font-size:12px}.note{margin-top:24px;font-size:11px}</style></head><body><h1>DeepSleep session report</h1><p>Session ' + safe(sessionId) + '</p><div class="grid"><div class="metric">Recording time<br><b>' + formatDuration(sessionDurationSeconds) + '</b></div><div class="metric">Captured audio<br><b>' + formatDuration(coverage?.capturedSeconds ?? 0) + '</b></div><div class="metric">Known gaps<br><b>' + formatDuration(coverage?.gapSeconds ?? 0) + '</b></div></div><h2>Possible sound events</h2><table><thead><tr><th>Start</th><th>Duration</th><th>Model score</th><th>Review</th></tr></thead><tbody>' + eventRows + '</tbody></table><p class="note">YAMNet is a general audio-event classifier trained on AudioSet. Model scores may be wrong and are not validated for medical use. Recording time is not sleep duration. DeepSleep does not diagnose sleep apnoea or other medical conditions. Audio is not included in this report.</p></body></html>';
       const file = await Print.printToFileAsync({ html });
       if (!(await Sharing.isAvailableAsync())) throw new Error('Sharing is not available on this device.');
       await Sharing.shareAsync(file.uri, { mimeType: 'application/pdf', dialogTitle: 'Export DeepSleep session report' });
@@ -164,24 +164,24 @@ export default function ReportScreen() {
           {exportError ? <Text accessibilityRole="alert" style={styles.error}>{exportError}</Text> : null}
         </View>
         <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <Text style={[styles.cardTitle, { color: colors.text }]}>Possible snore-like sounds</Text>
-          <Text style={[styles.body, { color: colors.muted }]}>These are local acoustic candidates from a conservative periodic-sound heuristic, not confirmed snoring and not a medical assessment. Fans, engines, speech and other rhythmic sounds can trigger false positives. Review each candidate with your own context.</Text>
+          <Text style={[styles.cardTitle, { color: colors.text }]}>On-device sound events</Text>
+          <Text style={[styles.body, { color: colors.muted }]}>YAMNet classifies short audio windows locally using its AudioSet sound categories, including snoring and environmental sounds. Scores are model outputs, not calibrated medical probabilities. Review events with your own context; this is not a sleep-apnoea diagnosis.</Text>
           {reviewError ? <Text accessibilityRole="alert" style={styles.error}>{reviewError}</Text> : null}
           {candidates.length === 0 ? (
-            <Text style={[styles.eventEmpty, { color: colors.subtle }]}>No candidate segments were detected in the saved session.</Text>
+            <Text style={[styles.eventEmpty, { color: colors.subtle }]}>No sound events exceeded the configured model thresholds in this saved session.</Text>
           ) : candidates.map((event) => (
             <View key={event.id} style={[styles.event, { borderColor: colors.border }]}>
-              <Text style={[styles.eventTitle, { color: colors.text }]}>Possible snore-like sound · {Math.round(event.confidence * 100)}% heuristic score</Text>
+              <Text style={[styles.eventTitle, { color: colors.text }]}>{event.label} · {Math.round(event.score * 100)}% model score</Text>
               <Text style={[styles.body, { color: colors.muted }]}>{new Date(event.startedAtUtc).toLocaleTimeString()} – {new Date(event.endedAtUtc).toLocaleTimeString()}</Text>
               <Text style={[styles.eventMeta, { color: colors.subtle }]}>{(event.durationMs / 1000).toFixed(1)} seconds · {event.reviewState.replace('_', ' ')}</Text>
               <View style={styles.reviewActions}>
-                <Text onPress={() => void reviewCandidate(event.id, 'confirmed')} accessibilityRole="button" style={[styles.reviewAction, { color: colors.accent }]}>{reviewingId === event.id ? 'Saving…' : 'Mark as snore'}</Text>
-                <Text onPress={() => void reviewCandidate(event.id, 'dismissed')} accessibilityRole="button" style={[styles.reviewAction, { color: colors.accent }]}>Not a snore</Text>
+                <Text onPress={() => void reviewCandidate(event.id, 'confirmed')} accessibilityRole="button" style={[styles.reviewAction, { color: colors.accent }]}>{reviewingId === event.id ? 'Saving…' : event.type === 'snoring_candidate' ? 'Mark as snore' : 'Confirm label'}</Text>
+                <Text onPress={() => void reviewCandidate(event.id, 'dismissed')} accessibilityRole="button" style={[styles.reviewAction, { color: colors.accent }]}>Not this sound</Text>
                 <Text onPress={() => void reviewCandidate(event.id, 'uncertain')} accessibilityRole="button" style={[styles.reviewAction, { color: colors.accent }]}>Unsure</Text>
               </View>
             </View>
           ))}
-          <Text style={[styles.eventMeta, { color: colors.subtle }]}>Detector: periodic low-frequency heuristic {candidates[0]?.detectorVersion ?? '1.0.0'}. Not a trained ML model.</Text>
+          <Text style={[styles.eventMeta, { color: colors.subtle }]}>Model: YAMNet AudioSet {candidates[0]?.detectorVersion ?? '1.1.1'}. Results are not a medical diagnosis.</Text>
         </View>
       </ScrollView>
     </SafeAreaView>

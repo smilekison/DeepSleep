@@ -7,6 +7,8 @@ export interface CaptureSnapshot {
   readonly capturedSeconds: number;
   readonly gapCount: number;
   readonly reason?: string;
+  readonly detectionStatus?: 'ready' | 'unavailable';
+  readonly detectionReason?: string | null;
 }
 export interface NativeCapturePort {
   /** Read the operating system recorder's durable state. */

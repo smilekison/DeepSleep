@@ -45,7 +45,7 @@ class DeepSleepAudioService : Service() {
   private var capturedSeconds = 0L
   private var gapCount = 0
   private var chunkIndex = 0
-  private val snoreDetector = SnoreCandidateDetector()
+  private var soundDetector: YamnetSoundEventDetector? = null
   private val prefs by lazy { getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
 
   override fun onBind(intent: Intent?): IBinder? = null
@@ -78,7 +78,8 @@ class DeepSleepAudioService : Service() {
     capturedSeconds = 0
     gapCount = 0
     chunkIndex = 0
-    snoreDetector.reset()
+    soundDetector?.close()
+    soundDetector = null
     running = true
     paused = false
     stopRequested = false
@@ -87,6 +88,15 @@ class DeepSleepAudioService : Service() {
     persist("preparing", null)
     try {
       startAsForeground()
+      try {
+        soundDetector = YamnetSoundEventDetector(this)
+        prefs.edit().putString("detectionStatus", "ready").putString("detectionReason", null).apply()
+      } catch (modelError: Throwable) {
+        soundDetector = null
+        prefs.edit().putString("detectionStatus", "unavailable")
+          .putString("detectionReason", modelError.message ?: "The on-device sound model could not be loaded.")
+          .apply()
+      }
       val minimum = AudioRecord.getMinBufferSize(SAMPLE_RATE, CHANNEL, ENCODING)
       require(minimum > 0) { "The device does not support the required microphone format." }
       val bufferBytes = maxOf(minimum * 2, CHUNK_BYTES)
@@ -146,7 +156,7 @@ class DeepSleepAudioService : Service() {
           if (paused) {
             // Stop the active read before joining the worker; commit data up to this boundary.
             if (count > 0) {
-              snoreDetector.accept(readBuffer, count, System.currentTimeMillis()).forEach { appendSnoreCandidate(it) }
+              detectSoundEvents(readBuffer, count)
               val copy = minOf(count, chunk.size - used)
               System.arraycopy(readBuffer, 0, chunk, used, copy)
               used += copy
@@ -165,8 +175,7 @@ class DeepSleepAudioService : Service() {
             continue
           }
           if (count > 0) {
-            val candidates = snoreDetector.accept(readBuffer, count, System.currentTimeMillis())
-            candidates.forEach { appendSnoreCandidate(it) }
+            detectSoundEvents(readBuffer, count)
             var offset = 0
             while (offset < count) {
               val copy = minOf(count - offset, chunk.size - used)
@@ -239,7 +248,31 @@ class DeepSleepAudioService : Service() {
     persist(if (paused) "paused" else "recording", null)
   }
 
-  private fun appendSnoreCandidate(candidate: SnoreCandidateDetector.Candidate) {
+  private fun detectSoundEvents(buffer: ByteArray, length: Int) {
+    val detector = soundDetector ?: return
+    try {
+      detector.accept(buffer, length, System.currentTimeMillis()).forEach { appendSoundEvent(it) }
+    } catch (error: Throwable) {
+      try { detector.close() } catch (_: Throwable) { }
+      soundDetector = null
+      prefs.edit().putString("detectionStatus", "unavailable")
+        .putString("detectionReason", error.message ?: "On-device sound classification stopped unexpectedly.")
+        .apply()
+    }
+  }
+
+  private fun finishSoundDetection() {
+    val detector = soundDetector ?: return
+    try {
+      detector.finish().forEach { appendSoundEvent(it) }
+    } catch (error: Throwable) {
+      prefs.edit().putString("detectionStatus", "unavailable")
+        .putString("detectionReason", error.message ?: "Sound-event finalisation failed.")
+        .apply()
+    }
+  }
+
+  private fun appendSoundEvent(candidate: YamnetSoundEventDetector.Event) {
     val id = sessionId ?: return
     val directory = File(filesDir, "sleep-audio/$id")
     if (!directory.exists() && !directory.mkdirs()) throw IllegalStateException("Unable to create the private event directory.")
@@ -247,11 +280,12 @@ class DeepSleepAudioService : Service() {
     val events = if (target.exists()) JSONArray(target.readText()) else JSONArray()
     events.put(JSONObject()
       .put("id", "candidate-${events.length() + 1}")
-      .put("type", "snore_like_candidate")
+      .put("type", candidate.type)
+      .put("label", candidate.label)
       .put("startedAtUtc", candidate.startedAtUtc)
       .put("endedAtUtc", candidate.endedAtUtc)
       .put("durationMs", candidate.durationMs)
-      .put("confidence", candidate.confidence)
+      .put("score", candidate.score)
       .put("detector", candidate.detector)
       .put("detectorVersion", candidate.detectorVersion)
       .put("reviewState", "unreviewed"))
@@ -291,10 +325,10 @@ class DeepSleepAudioService : Service() {
       temporary.delete()
       throw IllegalStateException("Unable to save the event review.")
     }
-    return readSnoreCandidates(context, id)
+    return readSoundEvents(context, id)
   }
 
-  fun readSnoreCandidates(context: Context, id: String): List<Map<String, Any?>> {
+  fun readSoundEvents(context: Context, id: String): List<Map<String, Any?>> {
     require(id.matches(Regex("[A-Za-z0-9_-]{1,80}"))) { "Invalid session identifier." }
     val directory = File(context.filesDir, "sleep-audio/$id")
     if (!directory.exists()) return emptyList()
@@ -310,10 +344,11 @@ class DeepSleepAudioService : Service() {
       mapOf(
         "id" to event.optString("id"),
         "type" to event.optString("type"),
+        "label" to event.optString("label"),
         "startedAtUtc" to event.optString("startedAtUtc"),
         "endedAtUtc" to event.optString("endedAtUtc"),
         "durationMs" to event.optLong("durationMs"),
-        "confidence" to event.optDouble("confidence"),
+        "score" to event.optDouble("score"),
         "detector" to event.optString("detector"),
         "detectorVersion" to event.optString("detectorVersion"),
         "reviewState" to event.optString("reviewState")
@@ -369,7 +404,7 @@ class DeepSleepAudioService : Service() {
       persist("interrupted", writeFailure ?: "The audio worker did not reach a safe pause boundary.")
       return
     }
-    snoreDetector.finish(System.currentTimeMillis())?.let { appendSnoreCandidate(it) }
+    finishSoundDetection()
     persist("paused", null)
   }
 
@@ -396,6 +431,8 @@ class DeepSleepAudioService : Service() {
   private fun stopCapture() {
     val currentStatus = prefs.getString("status", null)
     if (!running && currentStatus != "paused" && currentStatus != "preparing" && currentStatus != "finalising") {
+      soundDetector?.close()
+      soundDetector = null
       stopForeground(STOP_FOREGROUND_REMOVE)
       stopSelf()
       return
@@ -408,7 +445,7 @@ class DeepSleepAudioService : Service() {
     try { recorder?.stop() } catch (_: Throwable) { }
     worker?.join(10_000)
     if (worker?.isAlive != true) {
-      snoreDetector.finish(System.currentTimeMillis())?.let { appendSnoreCandidate(it) }
+      soundDetector?.finish()?.forEach { appendSoundEvent(it) }
     }
     if (writeFailure != null) {
       persist("failed", writeFailure)
@@ -418,6 +455,8 @@ class DeepSleepAudioService : Service() {
       worker = null
       persist("completed", null)
     }
+    soundDetector?.close()
+    soundDetector = null
     stopForeground(STOP_FOREGROUND_REMOVE)
     stopSelf()
   }
@@ -442,6 +481,8 @@ class DeepSleepAudioService : Service() {
       worker?.join(2_000)
       persist("interrupted", "Android stopped the recording service.")
     }
+    soundDetector?.close()
+    soundDetector = null
     super.onDestroy()
   }
 
@@ -480,7 +521,9 @@ class DeepSleepAudioService : Service() {
         "lastCommittedAudioAtUtc" to prefs.getString("lastCommittedAudioAtUtc", null),
         "capturedSeconds" to prefs.getLong("capturedSeconds", 0L),
         "gapCount" to prefs.getInt("gapCount", 0),
-        "reason" to prefs.getString("reason", null)
+        "reason" to prefs.getString("reason", null),
+        "detectionStatus" to (prefs.getString("detectionStatus", "unavailable") ?: "unavailable"),
+        "detectionReason" to prefs.getString("detectionReason", null)
       )
     }
   }

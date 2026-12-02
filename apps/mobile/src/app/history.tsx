@@ -27,7 +27,7 @@ export default function HistoryScreen() {
       const recent = await listRecentSessions(7);
       setSessions(recent);
       const counts = await Promise.all(recent.map(async (session) => {
-        const events = await nativeCapture.getSnoreCandidates(session.id).catch(() => []);
+        const events = await nativeCapture.getSoundEvents(session.id).catch(() => []);
         return [session.id, { total: events.length, reviewed: events.filter((event) => event.reviewState !== 'unreviewed').length }] as const;
       }));
       setCandidateCounts(Object.fromEntries(counts));
@@ -81,7 +81,7 @@ export default function HistoryScreen() {
               <Text style={[styles.status, { color: colors.accent }]}>{item.status.toUpperCase()}</Text>
             </View>
             {item.endedAtUtc ? <Text style={[styles.meta, { color: colors.subtle }]}>Ended {new Date(item.endedAtUtc).toLocaleTimeString()}</Text> : null}
-            <Text style={[styles.meta, { color: colors.muted }]}>{candidateCounts[item.id]?.total ?? 0} possible snore-like candidates · {candidateCounts[item.id]?.reviewed ?? 0} reviewed</Text>
+            <Text style={[styles.meta, { color: colors.muted }]}>{candidateCounts[item.id]?.total ?? 0} possible sound events · {candidateCounts[item.id]?.reviewed ?? 0} reviewed</Text>
             <Link href={`/report?sessionId=${encodeURIComponent(item.id)}`} style={styles.link}>View session report</Link>
             <Pressable
               accessibilityRole="button"
