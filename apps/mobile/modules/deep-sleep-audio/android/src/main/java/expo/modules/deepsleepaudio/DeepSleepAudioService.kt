@@ -38,6 +38,7 @@ class DeepSleepAudioService : Service() {
   @Volatile private var firstChunkCommittedAtUtc: String? = null
   @Volatile private var recorder: AudioRecord? = null
   @Volatile private var worker: Thread? = null
+  @Volatile private var workerPaused = false
   private val workerMonitor = Object()
   private var sessionId: String? = null
   private var startedAtUtc: String? = null
@@ -156,7 +157,10 @@ class DeepSleepAudioService : Service() {
               used = 0
             }
             synchronized(workerMonitor) {
+              workerPaused = true
+              workerMonitor.notifyAll()
               while (paused && running) workerMonitor.wait()
+              workerPaused = false
             }
             continue
           }
@@ -350,16 +354,22 @@ class DeepSleepAudioService : Service() {
     if (!running || paused) return
     paused = true
     try { recorder?.stop() } catch (_: Throwable) { }
-    synchronized(workerMonitor) { workerMonitor.notifyAll() }
-    worker?.join(5_000)
-    if (worker?.isAlive != true) {
-      snoreDetector.finish(System.currentTimeMillis())?.let { appendSnoreCandidate(it) }
+    val deadline = System.currentTimeMillis() + 5_000L
+    synchronized(workerMonitor) {
+      workerMonitor.notifyAll()
+      while (!workerPaused && worker?.isAlive == true && writeFailure == null) {
+        val remaining = deadline - System.currentTimeMillis()
+        if (remaining <= 0L) break
+        workerMonitor.wait(remaining.coerceAtMost(100L))
+      }
     }
-    if (worker?.isAlive != true || writeFailure != null) {
+    if (!workerPaused || writeFailure != null) {
       running = false
+      synchronized(workerMonitor) { workerMonitor.notifyAll() }
       persist("interrupted", writeFailure ?: "The audio worker did not reach a safe pause boundary.")
       return
     }
+    snoreDetector.finish(System.currentTimeMillis())?.let { appendSnoreCandidate(it) }
     persist("paused", null)
   }
 
@@ -367,11 +377,14 @@ class DeepSleepAudioService : Service() {
     if (!running || !paused) return
     try {
       val audio = recorder ?: throw IllegalStateException("The microphone recorder is unavailable.")
+      // Restart AudioRecord before waking the parked worker so it cannot read
+      // from a stopped recorder during the pause/resume hand-off.
+      audio.startRecording()
       synchronized(workerMonitor) {
         paused = false
+        workerPaused = false
         workerMonitor.notifyAll()
       }
-      audio.startRecording()
       persist("recording", null)
     } catch (error: Throwable) {
       running = false
