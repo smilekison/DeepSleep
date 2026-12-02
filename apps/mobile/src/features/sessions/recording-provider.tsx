@@ -26,9 +26,11 @@ function fromNativeSnapshot(native: CaptureSnapshot, fallback: RecordingSnapshot
     error: native.reason ?? fallback.error,
   };
 }
+
 function isActive(status: RecordingStatus): boolean {
   return status === 'recording' || status === 'paused' || status === 'interrupted';
 }
+
 export function RecordingProvider({ children }: { children: ReactNode }) {
   const [snapshot, setSnapshot] = useState<RecordingSnapshot>(initialSnapshot);
   const [busy, setBusy] = useState(false);
@@ -37,19 +39,20 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
   const commandLock = useRef(false);
   const startedAtMsRef = useRef<number | null>(null);
   const autoStopRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   useEffect(() => { snapshotRef.current = snapshot; }, [snapshot]);
 
   const clearAutoStop = useCallback(() => {
     if (autoStopRef.current) clearTimeout(autoStopRef.current);
     autoStopRef.current = null;
   }, []);
+
   const updateRecordingPreferences = useCallback((next: RecordingPreferences) => {
     const hours = Number.isFinite(next.maxSessionDurationHours)
       ? Math.min(12, Math.max(1, Math.floor(next.maxSessionDurationHours))) : 8;
     setPreferences({ maxSessionDurationHours: hours });
   }, []);
 
-  // Reconcile native lifecycle state with the durable SQLite session before rendering.
   useEffect(() => {
     let mounted = true;
     const hydrate = async () => {
@@ -140,7 +143,8 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
   const pause = useCallback(async () => {
     const current = snapshotRef.current;
     if (commandLock.current || current.status !== 'recording') return;
-    commandLock.current = true; setBusy(true);
+    commandLock.current = true;
+    setBusy(true);
     try {
       await nativeCapture.pause();
       const native = await nativeCapture.getSnapshot();
@@ -153,13 +157,17 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
       const native = await nativeCapture.getSnapshot().catch(() => null);
       setSnapshot((value) => ({ ...value, status: native?.status === 'recording' ? 'recording' : 'interrupted', error: cause instanceof Error ? cause.message : 'Unable to pause capture.' }));
       throw cause;
-    } finally { commandLock.current = false; setBusy(false); }
+    } finally {
+      commandLock.current = false;
+      setBusy(false);
+    }
   }, [clearAutoStop]);
 
   const resume = useCallback(async () => {
     const current = snapshotRef.current;
     if (commandLock.current || current.status !== 'paused') return;
-    commandLock.current = true; setBusy(true);
+    commandLock.current = true;
+    setBusy(true);
     try {
       if (!(await hasCurrentRecordingConsent())) throw new Error('Recording consent has been withdrawn.');
       const permission = await AudioModule.getRecordingPermissionsAsync();
@@ -175,13 +183,17 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
     } catch (cause) {
       setSnapshot((value) => ({ ...value, status: 'interrupted', error: cause instanceof Error ? cause.message : 'Unable to resume capture.' }));
       throw cause;
-    } finally { commandLock.current = false; setBusy(false); }
+    } finally {
+      commandLock.current = false;
+      setBusy(false);
+    }
   }, []);
 
   const stop = useCallback(async () => {
     const current = snapshotRef.current;
     if (commandLock.current || !isActive(current.status)) return;
-    commandLock.current = true; setBusy(true);
+    commandLock.current = true;
+    setBusy(true);
     setSnapshot({ ...current, status: 'finalising', error: null });
     try {
       const before = await nativeCapture.getSnapshot();
@@ -218,7 +230,10 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
       await saveSessionRecord({ ...interrupted, endedAtUtc: null, recordingUri: null }).catch(() => undefined);
       setSnapshot(interrupted);
       throw cause;
-    } finally { commandLock.current = false; setBusy(false); }
+    } finally {
+      commandLock.current = false;
+      setBusy(false);
+    }
   }, [clearAutoStop]);
 
   useEffect(() => {
@@ -229,10 +244,10 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
     autoStopRef.current = setTimeout(() => { void stop().catch(() => undefined); }, remaining);
     return clearAutoStop;
   }, [snapshot.status, snapshot.startedAtUtc, preferences.maxSessionDurationHours, stop, clearAutoStop]);
+
   useEffect(() => clearAutoStop, [clearAutoStop]);
 
   const withdrawConsent = useCallback(async () => {
-    // Withdraw the purpose-specific permission first, then guarantee we attempt to stop the OS recorder.
     await withdrawRecordingConsent(new Date().toISOString());
     if (!isActive(snapshotRef.current.status)) return;
     try {
@@ -254,5 +269,6 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
   const value = useMemo<RecordingContextValue>(() => ({
     snapshot, busy, start, pause, resume, stop, withdrawConsent, preferences, updateRecordingPreferences,
   }), [snapshot, busy, start, pause, resume, stop, withdrawConsent, preferences, updateRecordingPreferences]);
+
   return <RecordingContext.Provider value={value}>{children}</RecordingContext.Provider>;
 }
