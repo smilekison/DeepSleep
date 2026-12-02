@@ -299,65 +299,6 @@ class DeepSleepAudioService : Service() {
     if (!temporary.renameTo(target)) throw IllegalStateException("Unable to commit local sound-event metadata.")
   }
 
-  fun updateSoundEventReview(context: Context, id: String, eventId: String, reviewState: String): List<Map<String, Any?>> {
-    require(id.matches(Regex("[A-Za-z0-9_-]{1,80}"))) { "Invalid session identifier." }
-    require(eventId.matches(Regex("[A-Za-z0-9_-]{1,100}"))) { "Invalid event identifier." }
-    require(reviewState in setOf("confirmed", "dismissed", "uncertain")) { "Invalid review state." }
-    val directory = File(context.filesDir, "sleep-audio/$id")
-    if (!directory.exists()) return emptyList()
-    val target = File(directory, "events.json")
-    if (!target.exists()) return emptyList()
-    val events = JSONArray(target.readText())
-    var updated = false
-    for (index in 0 until events.length()) {
-      val event = events.getJSONObject(index)
-      if (event.optString("id") == eventId) {
-        event.put("reviewState", reviewState)
-        updated = true
-        break
-      }
-    }
-    require(updated) { "The sound-event candidate was not found." }
-    val temporary = File(directory, "events.json.tmp")
-    FileOutputStream(temporary).use { output ->
-      output.write(events.toString().toByteArray(Charsets.UTF_8))
-      output.fd.sync()
-    }
-    if (!temporary.renameTo(target)) {
-      temporary.delete()
-      throw IllegalStateException("Unable to save the event review.")
-    }
-    return readSoundEvents(context, id)
-  }
-
-  fun readSoundEvents(context: Context, id: String): List<Map<String, Any?>> {
-    require(id.matches(Regex("[A-Za-z0-9_-]{1,80}"))) { "Invalid session identifier." }
-    val directory = File(context.filesDir, "sleep-audio/$id")
-    if (!directory.exists()) return emptyList()
-    val root = File(context.filesDir, "sleep-audio")
-    if (!directory.canonicalPath.startsWith(root.canonicalPath + File.separator)) {
-      throw SecurityException("Refusing to read outside the audio storage directory.")
-    }
-    val file = File(directory, "events.json")
-    if (!file.exists()) return emptyList()
-    val events = JSONArray(file.readText())
-    return (0 until events.length()).map { index ->
-      val event = events.getJSONObject(index)
-      mapOf(
-        "id" to event.optString("id"),
-        "type" to event.optString("type"),
-        "label" to event.optString("label"),
-        "startedAtUtc" to event.optString("startedAtUtc"),
-        "endedAtUtc" to event.optString("endedAtUtc"),
-        "durationMs" to event.optLong("durationMs"),
-        "score" to event.optDouble("score"),
-        "detector" to event.optString("detector"),
-        "detectorVersion" to event.optString("detectorVersion"),
-        "reviewState" to event.optString("reviewState")
-      )
-    }
-  }
-
   private fun getOrCreateKey(): SecretKey {
     val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
     val alias = "deepsleep.audio.$packageName"
@@ -503,6 +444,65 @@ class DeepSleepAudioService : Service() {
     private const val READ_BYTES = 8_192
     private const val CHUNK_BYTES = SAMPLE_RATE * 2 * 10
     private val MAGIC = byteArrayOf(0x44, 0x53, 0x41, 0x31)
+
+    fun updateSoundEventReview(context: Context, id: String, eventId: String, reviewState: String): List<Map<String, Any?>> {
+      require(id.matches(Regex("[A-Za-z0-9_-]{1,80}"))) { "Invalid session identifier." }
+      require(eventId.matches(Regex("[A-Za-z0-9_-]{1,100}"))) { "Invalid event identifier." }
+      require(reviewState in setOf("confirmed", "dismissed", "uncertain")) { "Invalid review state." }
+      val directory = File(context.filesDir, "sleep-audio/$id")
+      if (!directory.exists()) return emptyList()
+      val target = File(directory, "events.json")
+      if (!target.exists()) return emptyList()
+      val events = JSONArray(target.readText())
+      var updated = false
+      for (index in 0 until events.length()) {
+        val event = events.getJSONObject(index)
+        if (event.optString("id") == eventId) {
+          event.put("reviewState", reviewState)
+          updated = true
+          break
+        }
+      }
+      require(updated) { "The sound-event candidate was not found." }
+      val temporary = File(directory, "events.json.tmp")
+      FileOutputStream(temporary).use { output ->
+        output.write(events.toString().toByteArray(Charsets.UTF_8))
+        output.fd.sync()
+      }
+      if (!temporary.renameTo(target)) {
+        temporary.delete()
+        throw IllegalStateException("Unable to save the event review.")
+      }
+      return readSoundEvents(context, id)
+    }
+  
+    fun readSoundEvents(context: Context, id: String): List<Map<String, Any?>> {
+      require(id.matches(Regex("[A-Za-z0-9_-]{1,80}"))) { "Invalid session identifier." }
+      val directory = File(context.filesDir, "sleep-audio/$id")
+      if (!directory.exists()) return emptyList()
+      val root = File(context.filesDir, "sleep-audio")
+      if (!directory.canonicalPath.startsWith(root.canonicalPath + File.separator)) {
+        throw SecurityException("Refusing to read outside the audio storage directory.")
+      }
+      val file = File(directory, "events.json")
+      if (!file.exists()) return emptyList()
+      val events = JSONArray(file.readText())
+      return (0 until events.length()).map { index ->
+        val event = events.getJSONObject(index)
+        mapOf(
+          "id" to event.optString("id"),
+          "type" to event.optString("type"),
+          "label" to event.optString("label"),
+          "startedAtUtc" to event.optString("startedAtUtc"),
+          "endedAtUtc" to event.optString("endedAtUtc"),
+          "durationMs" to event.optLong("durationMs"),
+          "score" to event.optDouble("score"),
+          "detector" to event.optString("detector"),
+          "detectorVersion" to event.optString("detectorVersion"),
+          "reviewState" to event.optString("reviewState")
+        )
+      }
+    }
 
     fun deleteSession(context: Context, id: String): Boolean {
       require(id.matches(Regex("[A-Za-z0-9_-]{1,80}"))) { "Invalid session identifier." }
