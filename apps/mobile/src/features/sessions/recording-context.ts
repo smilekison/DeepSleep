@@ -1,4 +1,4 @@
-import { createContext, useContext } from 'react';
+import { createContext } from 'react';
 import type { RecordingSnapshot } from './recording-types';
 
 export interface RecordingPreferences {
@@ -18,9 +18,3 @@ export interface RecordingContextValue {
 }
 
 export const RecordingContext = createContext<RecordingContextValue | null>(null);
-
-export function useRecordingSession() {
-  const context = useContext(RecordingContext);
-  if (!context) throw new Error('useRecordingSession must be used within RecordingProvider.');
-  return context;
-}
