@@ -153,6 +153,20 @@ export async function deleteSessionRecord(sessionId: string): Promise<boolean> {
   return result.changes > 0;
 }
 
+export async function getSessionById(sessionId: string): Promise<StoredSession | null> {
+  if (!sessionId || sessionId.length > 80 || !/^[A-Za-z0-9_-]+$/.test(sessionId)) {
+    throw new Error('Invalid session identifier.');
+  }
+  const db = await database();
+  return db.getFirstAsync<StoredSession>(
+    `SELECT id, status, started_at_utc AS startedAtUtc,
+      ended_at_utc AS endedAtUtc, duration_seconds AS durationSeconds,
+      recording_uri AS recordingUri, updated_at_utc AS updatedAtUtc
+     FROM sleep_sessions WHERE id = ? LIMIT 1`,
+    sessionId,
+  );
+}
+
 export async function loadLatestSession(): Promise<StoredSession | null> {
   const db = await database();
   return db.getFirstAsync<StoredSession>(

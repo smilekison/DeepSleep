@@ -3,13 +3,19 @@ run-name: Android APK build (${{ github.ref_name }})
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'apps/mobile/**'
+      - 'packages/domain/**'
+      - 'package.json'
+      - '.github/workflows/build-android-apk.yml'
   push:
     branches: [main]
     paths:
       - 'apps/mobile/**'
       - 'packages/domain/**'
       - 'package.json'
-      - 'package-lock.json'
       - '.github/workflows/build-android-apk.yml'
 
 permissions:
@@ -21,24 +27,31 @@ concurrency:
 
 jobs:
   build-apk:
+    name: Validate and build installable Android APK
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 50
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22.13.0
+
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+
       - name: Validate mobile TypeScript
         run: npm run typecheck --workspace @deepsleep/mobile
+
       - name: Run mobile unit tests
         run: npm run test --workspace @deepsleep/mobile -- --ci
+
       - name: Generate Android native project
         working-directory: apps/mobile
         run: npx expo prebuild --platform android --no-install --non-interactive
+
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
@@ -46,6 +59,7 @@ jobs:
           java-version: '17'
           cache: gradle
           cache-dependency-path: apps/mobile/android/*.gradle*
+
       - name: Install Android SDK packages
         env:
           ANDROID_HOME: /usr/local/lib/android/sdk
@@ -58,13 +72,22 @@ jobs:
           fi
           yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses
           "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-37" "build-tools;37.0.0"
+
       - name: Build debug APK
         working-directory: apps/mobile/android
-        run: ./gradlew --no-daemon assembleDebug
-      - name: Upload APK
+        run: ./gradlew --no-daemon --stacktrace assembleDebug
+
+      - name: Verify APK exists and is non-empty
+        run: |
+          APK="apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          sha256sum "$APK"
+          du -h "$APK"
+
+      - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
           name: deepsleep-android-debug-apk
           path: apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30

@@ -1,7 +1,21 @@
 import { Platform } from 'react-native';
 import { requireOptionalNativeModule } from 'expo-modules-core';
 import type { CaptureSnapshot, NativeCapturePort } from './audio-capture';
+export interface SoundEvent {
+  id: string;
+  type: 'snoring_candidate' | 'environmental_sound_candidate';
+  label: string;
+  startedAtUtc: string;
+  endedAtUtc: string;
+  durationMs: number;
+  score: number;
+  detector: string;
+  detectorVersion: string;
+  reviewState: 'unreviewed' | 'confirmed' | 'dismissed' | 'uncertain';
+}
 interface NativeCaptureModule {
+  getSoundEvents(sessionId: string): Promise<SoundEvent[]>;
+  updateSoundEventReview(sessionId: string, eventId: string, reviewState: 'confirmed' | 'dismissed' | 'uncertain'): Promise<SoundEvent[]>;
   getSnapshot(): Promise<CaptureSnapshot>;
   start(sessionId: string, consentVersion: string): Promise<void>;
   pause(): Promise<void>;
@@ -10,12 +24,24 @@ interface NativeCaptureModule {
   deleteSession(sessionId: string): Promise<void>;
 }
 const nativeModule = requireOptionalNativeModule<NativeCaptureModule>('DeepSleepAudio');
-export const nativeCapture: NativeCapturePort = {
+export const nativeCapture: NativeCapturePort & {
+  getSoundEvents(sessionId: string): Promise<SoundEvent[]>;
+  updateSoundEventReview(sessionId: string, eventId: string, reviewState: 'confirmed' | 'dismissed' | 'uncertain'): Promise<SoundEvent[]>;
+} = {
+  async getSoundEvents(sessionId) {
+    if (!nativeModule) return [];
+    return nativeModule.getSoundEvents(sessionId);
+  },
+  async updateSoundEventReview(sessionId, eventId, reviewState) {
+    if (!nativeModule) throw new Error('Native audio capture is not installed for ' + Platform.OS + ' yet.');
+    return nativeModule.updateSoundEventReview(sessionId, eventId, reviewState);
+  },
   async getSnapshot() {
     if (!nativeModule) return {
       status: 'unavailable', sessionId: null, startedAtUtc: null,
       lastCommittedAudioAtUtc: null, capturedSeconds: 0, gapCount: 0,
       reason: 'Native audio capture is not installed for ' + Platform.OS + ' yet.',
+      detectionStatus: 'unavailable', detectionReason: 'On-device sound analysis is only available in the Android build.',
     };
     return nativeModule.getSnapshot();
   },
