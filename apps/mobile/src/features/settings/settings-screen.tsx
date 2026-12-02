@@ -16,7 +16,7 @@ import {
 import { loadPreferences, savePreferences } from '@/services/preferences';
 import { syncLocalNotifications } from '@/services/local-notifications';
 import { useAppTheme } from '@/theme/use-app-theme';
-import { useRecordingSession } from '@/features/sessions/recording-provider';
+import { useRecordingSession } from '@/features/sessions/use-recording-session';
 import { SettingsChoice, SettingsSection, SettingsTimeField, SettingsToggleRow } from './components/settings-controls';
 
 const retentionOptions = [0, 1, 3, 7, 14, 30] as const;
