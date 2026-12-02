@@ -5,9 +5,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { getCaptureCoverageSummary, getSessionById, type CaptureCoverageSummary, type StoredSession } from '@/services/session-store';
 import { useAppTheme } from '@/theme/use-app-theme';
 import { nativeCapture, type SoundEvent } from '@/platform/audio/native-capture';
-import * as Print from 'expo-print';
-import * as Sharing from 'expo-sharing';
-import * as FileSystem from 'expo-file-system/legacy';
+import { exportSessionCsv, exportSessionPdf } from './session-export';
 
 function formatDuration(seconds: number): string {
   const safe = Math.max(0, Math.floor(seconds));
@@ -89,18 +87,14 @@ export default function ReportScreen() {
     setExporting(true);
     setExportError(null);
     try {
-      const rows: string[][] = [
-        ['recordType', 'sessionId', 'startedAtUtc', 'endedAtUtc', 'durationSeconds', 'capturedSeconds', 'gapSeconds', 'eventId', 'eventStartedAtUtc', 'eventEndedAtUtc', 'eventDurationMs', 'modelScore', 'reviewState', 'eventType', 'eventLabel'],
-        ['session', sessionId, sessionStartedAtUtc ?? '', sessionEndedAtUtc ?? '', String(sessionDurationSeconds), String(coverage?.capturedSeconds ?? 0), String(coverage?.gapSeconds ?? 0), '', '', '', '', '', '', '', ''],
-        ...candidates.map((event) => ['sound_event', sessionId, '', '', '', '', '', event.id, event.startedAtUtc, event.endedAtUtc, String(event.durationMs), String(event.score), event.reviewState, event.type, event.label]),
-      ];
-      const csv = rows.map((row) => row.map((value) => '"' + value.replace(/"/g, '""') + '"').join(',')).join('\n');
-      const root = FileSystem.cacheDirectory ?? FileSystem.documentDirectory;
-      if (!root) throw new Error('Local file storage is unavailable.');
-      const uri = root + 'deepsleep-session-' + sessionId + '.csv';
-      await FileSystem.writeAsStringAsync(uri, csv, { encoding: FileSystem.EncodingType.UTF8 });
-      if (!(await Sharing.isAvailableAsync())) throw new Error('Sharing is not available on this device.');
-      await Sharing.shareAsync(uri, { mimeType: 'text/csv', dialogTitle: 'Export DeepSleep session data' });
+      await exportSessionCsv({
+        sessionId,
+        startedAtUtc: sessionStartedAtUtc,
+        endedAtUtc: sessionEndedAtUtc,
+        durationSeconds: sessionDurationSeconds,
+        coverage,
+        events: candidates,
+      });
     } catch (cause) {
       setExportError(cause instanceof Error ? cause.message : 'CSV export failed.');
     } finally {
@@ -113,18 +107,21 @@ export default function ReportScreen() {
     setExporting(true);
     setExportError(null);
     try {
-      const safe = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-      const eventRows = candidates.map((event) => '<tr><td>' + safe(event.label) + '</td><td>' + safe(new Date(event.startedAtUtc).toLocaleString()) + '</td><td>' + (event.durationMs / 1000).toFixed(1) + ' s</td><td>' + Math.round(event.score * 100) + '%</td><td>' + safe(event.reviewState) + '</td></tr>').join('');
-      const html = '<html><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{font-family:Arial,sans-serif;padding:28px;color:#20372B}h1{font-size:24px}p{line-height:1.5;color:#52645A}.grid{display:flex;gap:12px;flex-wrap:wrap}.metric{border:1px solid #DCE5DF;border-radius:10px;padding:12px;min-width:130px}table{width:100%;border-collapse:collapse;margin-top:18px}td,th{padding:9px;border-bottom:1px solid #DCE5DF;text-align:left;font-size:12px}.note{margin-top:24px;font-size:11px}</style></head><body><h1>DeepSleep session report</h1><p>Session ' + safe(sessionId) + '</p><div class="grid"><div class="metric">Recording time<br><b>' + formatDuration(sessionDurationSeconds) + '</b></div><div class="metric">Captured audio<br><b>' + formatDuration(coverage?.capturedSeconds ?? 0) + '</b></div><div class="metric">Known gaps<br><b>' + formatDuration(coverage?.gapSeconds ?? 0) + '</b></div></div><h2>Possible sound events</h2><table><thead><tr><th>Sound</th><th>Start</th><th>Duration</th><th>Model score</th><th>Review</th></tr></thead><tbody>' + eventRows + '</tbody></table><p class="note">YAMNet is a general audio-event classifier trained on AudioSet. Model scores may be wrong and are not validated for medical use. Recording time is not sleep duration. DeepSleep does not diagnose sleep apnoea or other medical conditions. Audio is not included in this report.</p></body></html>';
-      const file = await Print.printToFileAsync({ html });
-      if (!(await Sharing.isAvailableAsync())) throw new Error('Sharing is not available on this device.');
-      await Sharing.shareAsync(file.uri, { mimeType: 'application/pdf', dialogTitle: 'Export DeepSleep session report' });
+      await exportSessionPdf({
+        sessionId,
+        startedAtUtc: sessionStartedAtUtc,
+        endedAtUtc: sessionEndedAtUtc,
+        durationSeconds: sessionDurationSeconds,
+        coverage,
+        events: candidates,
+      });
     } catch (cause) {
       setExportError(cause instanceof Error ? cause.message : 'PDF export failed.');
     } finally {
       setExporting(false);
     }
-  }, [sessionId, exporting, candidates, sessionDurationSeconds, coverage]);
+  }, [sessionId, exporting, sessionStartedAtUtc, sessionEndedAtUtc, sessionDurationSeconds, coverage, candidates]);
+
   const started = sessionStartedAtUtc ? new Date(sessionStartedAtUtc).toLocaleString() : 'Not recorded';
   const ended = sessionEndedAtUtc ? new Date(sessionEndedAtUtc).toLocaleString() : 'Session not finalised';
   const coverageLabel = coverage?.coveragePercent === null || coverage === null
