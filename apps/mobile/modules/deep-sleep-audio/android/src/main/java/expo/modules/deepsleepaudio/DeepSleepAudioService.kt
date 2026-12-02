@@ -1,0 +1,381 @@
+package expo.modules.deepsleepaudio
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.media.AudioFormat
+import android.media.AudioRecord
+import android.media.MediaRecorder
+import android.os.Build
+import android.os.IBinder
+import android.os.Process
+import androidx.core.app.NotificationCompat
+import java.io.File
+import java.io.FileOutputStream
+import java.security.KeyStore
+import java.time.Instant
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Android-owned microphone lifecycle. Audio is read in bounded ten-second buffers and
+ * encrypted before it is written to app-private storage. No PCM is sent to JavaScript.
+ */
+class DeepSleepAudioService : Service() {
+  @Volatile private var running = false
+  @Volatile private var paused = false
+  @Volatile private var stopRequested = false
+  @Volatile private var writeFailure: String? = null
+  @Volatile private var firstChunkCommittedAtUtc: String? = null
+  @Volatile private var recorder: AudioRecord? = null
+  @Volatile private var worker: Thread? = null
+  private val workerMonitor = Object()
+  private var sessionId: String? = null
+  private var startedAtUtc: String? = null
+  private var capturedSeconds = 0L
+  private var gapCount = 0
+  private var chunkIndex = 0
+  private val prefs by lazy { getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
+
+  override fun onBind(intent: Intent?): IBinder? = null
+
+  override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    when (intent?.action) {
+      ACTION_START -> startCapture(intent)
+      ACTION_PAUSE -> pauseCapture()
+      ACTION_RESUME -> resumeCapture()
+      ACTION_STOP -> stopCapture()
+    }
+    return START_NOT_STICKY
+  }
+
+  private fun startCapture(intent: Intent) {
+    if (running || paused) {
+      if (sessionId == intent.getStringExtra(EXTRA_SESSION_ID)) return
+      prefs.edit().putString("reason", "A different native session is already active.").apply()
+      return
+    }
+    val requestedSession = intent.getStringExtra(EXTRA_SESSION_ID) ?: return
+    val consentVersion = intent.getStringExtra(EXTRA_CONSENT_VERSION) ?: return
+    if (!requestedSession.matches(Regex("[A-Za-z0-9_-]{1,80}")) || consentVersion.isBlank() ||
+      checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+      stopSelf()
+      return
+    }
+    sessionId = requestedSession
+    startedAtUtc = Instant.now().toString()
+    capturedSeconds = 0
+    gapCount = 0
+    chunkIndex = 0
+    running = true
+    paused = false
+    stopRequested = false
+    writeFailure = null
+    firstChunkCommittedAtUtc = null
+    persist("preparing", null)
+    try {
+      startAsForeground()
+      val minimum = AudioRecord.getMinBufferSize(SAMPLE_RATE, CHANNEL, ENCODING)
+      require(minimum > 0) { "The device does not support the required microphone format." }
+      val bufferBytes = maxOf(minimum * 2, CHUNK_BYTES)
+      val audio = AudioRecord(MediaRecorder.AudioSource.MIC, SAMPLE_RATE, CHANNEL, ENCODING, bufferBytes)
+      check(audio.state == AudioRecord.STATE_INITIALIZED) { "Unable to initialise the microphone." }
+      recorder = audio
+      audio.startRecording()
+      persist("recording", null)
+      startWorker()
+    } catch (error: Throwable) {
+      running = false
+      recorder?.release()
+      recorder = null
+      persist("failed", error.message ?: "Unable to start microphone capture.")
+      stopForeground(STOP_FOREGROUND_REMOVE)
+      stopSelf()
+    }
+  }
+
+  private fun startAsForeground() {
+    val channelId = "deepsleep_recording"
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      val channel = NotificationChannel(channelId, "Sleep recording", NotificationManager.IMPORTANCE_LOW).apply {
+        description = "Visible while DeepSleep is recording overnight sounds."
+        setShowBadge(false)
+      }
+      getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+    }
+    val stopIntent = Intent(this, DeepSleepAudioService::class.java).setAction(ACTION_STOP)
+    val stopPending = PendingIntent.getService(this, 41, stopIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    val notification: Notification = NotificationCompat.Builder(this, channelId)
+      .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+      .setContentTitle("DeepSleep is recording")
+      .setContentText("Tap Stop to end this sleep tracking session.")
+      .setOngoing(true)
+      .setCategory(NotificationCompat.CATEGORY_SERVICE)
+      .addAction(android.R.drawable.ic_media_pause, "Stop", stopPending)
+      .build()
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+      startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+    } else {
+      startForeground(NOTIFICATION_ID, notification)
+    }
+  }
+
+  private fun startWorker() {
+    if (worker?.isAlive == true) throw IllegalStateException("An audio worker is already active.")
+    worker = Thread({
+      Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
+      val audio = recorder ?: return@Thread
+      val chunk = ByteArray(CHUNK_BYTES)
+      val readBuffer = ByteArray(READ_BYTES)
+      var used = 0
+      try {
+        while (running) {
+          val count = audio.read(readBuffer, 0, readBuffer.size, AudioRecord.READ_BLOCKING)
+          if (paused) {
+            // Stop the active read before joining the worker; commit data up to this boundary.
+            if (count > 0) {
+              val copy = minOf(count, chunk.size - used)
+              System.arraycopy(readBuffer, 0, chunk, used, copy)
+              used += copy
+            }
+            if (used > 0) {
+              writeEncryptedChunk(chunk, used)
+              java.util.Arrays.fill(chunk, 0)
+              used = 0
+            }
+            synchronized(workerMonitor) {
+              while (paused && running) workerMonitor.wait()
+            }
+            continue
+          }
+          if (count > 0) {
+            var offset = 0
+            while (offset < count) {
+              val copy = minOf(count - offset, chunk.size - used)
+              System.arraycopy(readBuffer, offset, chunk, used, copy)
+              used += copy
+              offset += copy
+              if (used == chunk.size) {
+                writeEncryptedChunk(chunk, used)
+                java.util.Arrays.fill(chunk, 0)
+                used = 0
+              }
+            }
+          } else if (running && !paused) {
+            gapCount += 1
+            running = false
+            persist("interrupted", "Microphone capture reported a read error ($count).")
+          }
+        }
+        if (used > 0 && stopRequested && writeFailure == null) writeEncryptedChunk(chunk, used)
+      } catch (error: Throwable) {
+        running = false
+        writeFailure = error.message ?: "Unable to commit audio data."
+        persist("failed", writeFailure)
+      } finally {
+        java.util.Arrays.fill(chunk, 0)
+        java.util.Arrays.fill(readBuffer, 0)
+        audio.release()
+        recorder = null
+        if (prefs.getString("status", null) == "recording" || prefs.getString("status", null) == "finalising") {
+          persist("interrupted", "The recording service stopped unexpectedly.")
+        }
+      }
+    }, "DeepSleep-AudioRecord").also { it.start() }
+  }
+
+  private fun writeEncryptedChunk(buffer: ByteArray, length: Int) {
+    val id = sessionId ?: return
+    require(length in 1..CHUNK_BYTES) { "Audio chunk size is outside the permitted range." }
+    require(id.matches(Regex("[A-Za-z0-9_-]{1,80}"))) { "Invalid session identifier." }
+    val directory = File(filesDir, "sleep-audio/$id")
+    if (!directory.exists() && !directory.mkdirs()) throw IllegalStateException("Unable to create the private audio directory.")
+    val nonce = ByteArray(12).also { java.security.SecureRandom().nextBytes(it) }
+    val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+    cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey(), GCMParameterSpec(128, nonce))
+    cipher.updateAAD("$id:$chunkIndex".toByteArray(Charsets.UTF_8))
+    val encrypted = cipher.doFinal(buffer, 0, length)
+    if (chunkIndex > 0 && firstChunkCommittedAtUtc == null) {
+      throw IllegalStateException("Capture metadata is missing its first committed chunk time.")
+    }
+    val target = File(directory, "chunk-%06d.dsa".format(chunkIndex))
+    val temporary = File(directory, target.name + ".tmp")
+    if (target.exists() || temporary.exists()) throw IllegalStateException("Refusing to overwrite an existing encrypted chunk.")
+    FileOutputStream(temporary).use { output ->
+      output.write(MAGIC)
+      output.write(nonce)
+      output.write(encrypted)
+      output.fd.sync()
+    }
+    if (!temporary.renameTo(target)) {
+      temporary.delete()
+      throw IllegalStateException("Unable to commit an encrypted audio chunk.")
+    }
+    val seconds = length.toLong() / (SAMPLE_RATE * 2L)
+    val committedAtUtc = Instant.now().toString()
+    appendManifest(target.name, seconds, length, committedAtUtc)
+    capturedSeconds += seconds
+    firstChunkCommittedAtUtc = firstChunkCommittedAtUtc ?: committedAtUtc
+    chunkIndex += 1
+    prefs.edit().putString("lastCommittedAudioAtUtc", committedAtUtc).apply()
+    persist(if (paused) "paused" else "recording", null)
+  }
+
+  private fun getOrCreateKey(): SecretKey {
+    val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+    val alias = "deepsleep.audio.$packageName"
+    (store.getKey(alias, null) as? SecretKey)?.let { return it }
+    val generator = KeyGenerator.getInstance("AES", "AndroidKeyStore")
+    generator.init(android.security.keystore.KeyGenParameterSpec.Builder(
+      alias,
+      android.security.keystore.KeyProperties.PURPOSE_ENCRYPT or android.security.keystore.KeyProperties.PURPOSE_DECRYPT
+    ).setBlockModes(android.security.keystore.KeyProperties.BLOCK_MODE_GCM)
+      .setEncryptionPaddings(android.security.keystore.KeyProperties.ENCRYPTION_PADDING_NONE)
+      .setKeySize(256)
+      .build())
+    return generator.generateKey()
+  }
+
+  private fun appendManifest(fileName: String, seconds: Long, bytes: Int, committedAtUtc: String) {
+    val directory = File(filesDir, "sleep-audio/$sessionId")
+    val manifest = File(directory, "manifest.json")
+    val entries = if (manifest.exists()) JSONArray(manifest.readText()) else JSONArray()
+    entries.put(JSONObject().put("file", fileName).put("seconds", seconds).put("bytes", bytes)
+      .put("committedAtUtc", committedAtUtc).put("format", "pcm_s16le_16000_mono_aesgcm_v1"))
+    val temporary = File(directory, "manifest.json.tmp")
+    FileOutputStream(temporary).use { output ->
+      output.write(entries.toString().toByteArray(Charsets.UTF_8))
+      output.fd.sync()
+    }
+    if (!temporary.renameTo(manifest)) throw IllegalStateException("Unable to commit the audio manifest.")
+  }
+
+  private fun pauseCapture() {
+    if (!running || paused) return
+    paused = true
+    try { recorder?.stop() } catch (_: Throwable) { }
+    synchronized(workerMonitor) { workerMonitor.notifyAll() }
+    worker?.join(5_000)
+    if (worker?.isAlive != true || writeFailure != null) {
+      running = false
+      persist("interrupted", writeFailure ?: "The audio worker did not reach a safe pause boundary.")
+      return
+    }
+    persist("paused", null)
+  }
+
+  private fun resumeCapture() {
+    if (!running || !paused) return
+    try {
+      val audio = recorder ?: throw IllegalStateException("The microphone recorder is unavailable.")
+      synchronized(workerMonitor) {
+        paused = false
+        workerMonitor.notifyAll()
+      }
+      audio.startRecording()
+      persist("recording", null)
+    } catch (error: Throwable) {
+      running = false
+      persist("interrupted", error.message ?: "Unable to resume microphone capture.")
+      stopSelf()
+    }
+  }
+
+  private fun stopCapture() {
+    val currentStatus = prefs.getString("status", null)
+    if (!running && currentStatus != "paused" && currentStatus != "preparing" && currentStatus != "finalising") {
+      stopForeground(STOP_FOREGROUND_REMOVE)
+      stopSelf()
+      return
+    }
+    persist("finalising", null)
+    stopRequested = true
+    running = false
+    paused = false
+    synchronized(workerMonitor) { workerMonitor.notifyAll() }
+    try { recorder?.stop() } catch (_: Throwable) { }
+    worker?.join(10_000)
+    if (writeFailure != null) {
+      persist("failed", writeFailure)
+    } else if (worker?.isAlive == true) {
+      persist("interrupted", "The audio writer did not finish before the stop deadline.")
+    } else {
+      worker = null
+      persist("completed", null)
+    }
+    stopForeground(STOP_FOREGROUND_REMOVE)
+    stopSelf()
+  }
+
+  private fun persist(status: String, reason: String?) {
+    prefs.edit()
+      .putString("status", status)
+      .putString("sessionId", sessionId)
+      .putString("startedAtUtc", startedAtUtc)
+      .putLong("capturedSeconds", capturedSeconds)
+      .putInt("gapCount", gapCount)
+      .putString("reason", reason)
+      .apply()
+  }
+
+  override fun onDestroy() {
+    if (running || paused) {
+      running = false
+      paused = false
+      try { recorder?.stop() } catch (_: Throwable) { }
+      synchronized(workerMonitor) { workerMonitor.notifyAll() }
+      worker?.join(2_000)
+      persist("interrupted", "Android stopped the recording service.")
+    }
+    super.onDestroy()
+  }
+
+  companion object {
+    const val ACTION_START = "expo.modules.deepsleepaudio.START"
+    const val ACTION_PAUSE = "expo.modules.deepsleepaudio.PAUSE"
+    const val ACTION_RESUME = "expo.modules.deepsleepaudio.RESUME"
+    const val ACTION_STOP = "expo.modules.deepsleepaudio.STOP"
+    const val EXTRA_SESSION_ID = "sessionId"
+    const val EXTRA_CONSENT_VERSION = "consentVersion"
+    private const val PREFS = "deepsleep_native_capture"
+    private const val NOTIFICATION_ID = 7301
+    private const val SAMPLE_RATE = 16_000
+    private const val CHANNEL = AudioFormat.CHANNEL_IN_MONO
+    private const val ENCODING = AudioFormat.ENCODING_PCM_16BIT
+    private const val READ_BYTES = 8_192
+    private const val CHUNK_BYTES = SAMPLE_RATE * 2 * 10
+    private val MAGIC = byteArrayOf(0x44, 0x53, 0x41, 0x31)
+
+    fun deleteSession(context: Context, id: String): Boolean {
+      require(id.matches(Regex("[A-Za-z0-9_-]{1,80}"))) { "Invalid session identifier." }
+      val directory = File(context.filesDir, "sleep-audio/$id")
+      if (!directory.exists()) return true
+      if (!directory.canonicalPath.startsWith(File(context.filesDir, "sleep-audio").canonicalPath + File.separator)) {
+        throw SecurityException("Refusing to delete outside the audio storage directory.")
+      }
+      return directory.deleteRecursively()
+    }
+
+    fun snapshot(context: Context): Map<String, Any?> {
+      val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+      return mapOf(
+        "status" to (prefs.getString("status", "idle") ?: "idle"),
+        "sessionId" to prefs.getString("sessionId", null),
+        "startedAtUtc" to prefs.getString("startedAtUtc", null),
+        "lastCommittedAudioAtUtc" to prefs.getString("lastCommittedAudioAtUtc", null),
+        "capturedSeconds" to prefs.getLong("capturedSeconds", 0L),
+        "gapCount" to prefs.getInt("gapCount", 0),
+        "reason" to prefs.getString("reason", null)
+      )
+    }
+  }
+}

@@ -1,44 +1,64 @@
-# Phase 1 Implementation Status
+# Phase 1 implementation status
 
-**Last updated:** 2026-11-30  
-**Product baseline:** [Approved Phase 1 specification](PHASE-1-PRODUCT-SPECIFICATION.md)  
-**Release order:** Android first, iOS second
+**Updated:** 2026-11-30  
+**Product baseline:** [Approved Phase 1 product specification](PHASE-1-PRODUCT-SPECIFICATION.md)  
+**Platform order:** Android first, iOS second
 
-## Implemented foundations
+## What is present in source
 
-- Modular monorepo with Expo mobile, Next.js development dashboard and shared domain workspace.
-- Expo SDK 58 dependency versions aligned to the SDK 58 bundled native module compatibility list.
-- Explicit native platform floors: Android API 24+, iOS 16.4+, Android compile SDK 37 / target SDK 36.
-- CI workflows updated to Node 24, current GitHub Actions runtimes, explicit Android SDK packages and no missing-lockfile cache lookup.
-- Next.js dashboard pages for overview, feature progress, release readiness, architecture and privacy.
-- Phase 1 feature catalogue with status/evidence fields and 37 tracked capabilities.
-- Shared domain rules for session transitions, recording consent, retention, event review, morning report aggregation and user preferences.
-- SecureStore persistence for recording consent and validated local preferences.
-- Session hook now requires current in-app consent and microphone permission before starting; resume rechecks consent, microphone permission, paused/interrupted status and session identity.
-- Settings UI for configurable session duration, raw-audio retention preference, optional clip saving, clip retention and local notification preferences.
-- Local reminder and morning-summary scheduling via expo-notifications. Notifications are generic, local-only and remote notification entitlements are disabled.
-- Product, architecture, privacy and legal launch documentation.
+### Product and engineering workspace
+- Expo / React Native mobile workspace with routes for consent, session recording, report, history and settings.
+- Next.js engineering dashboard with overview, feature catalogue, architecture, privacy and release-readiness pages.
+- Shared TypeScript domain package for session state, consent, retention, event review, report aggregation and preferences.
+- Feature-oriented source boundaries under `apps/mobile/src/features`, `services`, `platform`, `theme`, `apps/web/src/features`, `components` and `packages/domain`.
 
-## What these foundations do not mean
+### Android native capture foundation
+- Local Expo native module and Android microphone foreground service.
+- Android `AudioRecord` configured for 16 kHz, mono, signed PCM16.
+- Bounded ten-second PCM buffers; PCM is not passed through the JavaScript bridge.
+- AES-256-GCM encrypted chunk files using an Android Keystore key, unique nonces and session/chunk authenticated additional data.
+- App-private audio directory and a synchronously written JSON manifest with committed chunk metadata.
+- Persistent foreground notification with a Stop action; module exposes snapshot, start, pause, resume, stop and session deletion.
+- Native worker now serializes chunk boundaries at pause/resume, refuses a second worker, clears transient PCM buffers and records a last-committed-chunk timestamp.
+- Mobile provider uses the native capture port, rechecks in-app consent and OS microphone permission, reconciles native state when the app starts, and refuses to mark completion without native finalisation confirmation.
+- Session deletion removes native encrypted audio before deleting the SQLite row; consent withdrawal attempts a native stop.
 
-The current app is not yet an overnight audio recorder. The UI intentionally reports the native recorder as unavailable until a real native capture service exists. Preferences for recording duration, raw-audio retention and clips are stored but are not enforced against audio files because audio storage is not implemented yet.
+### Local data and privacy foundations
+- SQLite stores session and segment metadata.
+- Versioned purpose-specific consent is stored in SecureStore.
+- Local notifications and preference controls are present.
+- No remote audio processing or account/backend dependency is introduced by this native capture increment.
 
-The local notification service is implemented and integrated with settings. Scheduled recording is not implemented; manual start remains the intended default.
+## Important limitations — do not treat as release-ready
 
-## Remaining release blockers
+- The Android service/module and TypeScript bridge have **not** yet been compiled together by Gradle or tested on a physical handset. Foreground-service behaviour, OS permission sequencing, background restrictions, pause/resume races and overnight stability remain unverified.
+- Native service state is stored separately from SQLite; crash/reboot recovery and reconciling incomplete manifests after abrupt process death are still required.
+- Audio chunk integrity verification, authenticated manifest format, storage quota/low-space handling, key rotation and robust atomic replacement/recovery remain outstanding.
+- Session deletion removes the native directory, but secure overwrite is not promised and file-system flash storage cannot guarantee physical erasure.
+- Raw-audio retention preferences are not yet enforced by a scheduled cleanup worker.
+- The JS-configured maximum session duration is not yet an OS-owned background deadline.
+- Native event/status notifications are not wired; the app reads snapshots at transitions and startup.
+- Android capture is not implemented on iOS. iOS must fail closed until its AVAudioEngine/AVAudioSession adapter exists.
+- There is no snoring model, environmental sound classifier, DSP/preprocessing pipeline, candidate review UI or validated event clip playback yet.
+- Reports and history are still largely metadata-based; they must not claim sleep duration, clinical sleep stages or a diagnosis.
+- The npm lockfile is not present; reproducible install and dependency audit are outstanding.
 
-- Android native AudioRecord foreground service, visible persistent notification, pause/resume/stop and interruption handling.
-- iOS AVAudioEngine/AVAudioSession capture adapter and real-device validation.
-- Bounded chunk writer, authenticated encryption, platform key management, checksums, durable manifest and SQLite session/event repositories.
-- Recovery after process death, reboot, route changes, calls, alarms, low storage and thermal pressure.
-- Retention cleanup, clip lifecycle and verified end-to-end deletion.
-- On-device sound preprocessing, automatic personal calibration, snoring model and environmental sound classifiers.
-- Candidate timeline, confirm/dismiss/uncertain review, clip playback, morning report backed by real session data, seven-day history, weekly trends and PDF/CSV export.
-- Physical Android and iPhone overnight tests, battery/thermal/memory validation, accessibility and market-specific legal/store sign-off.
-- A committed npm lockfile for reproducible installs.
+## Release blockers
 
-## Verification status
+1. Compile and lint the Expo module, generated Android project and mobile TypeScript; fix all compile/type/test failures.
+2. Device test consent, start, locked-screen capture, notification stop, pause/resume, stop while paused, permission revocation, incoming calls, route changes, low storage, process death and reboot.
+3. Verify chunk authentication/decryption and manifest recovery using native tests and fixtures.
+4. Make deletion/retention transactional and retryable, including partially failed native file deletion.
+5. Implement OS-owned recording duration limits and native status events.
+6. Add on-device DSP and evaluate licensed snoring/environment models using held-out recordings; ship only classes meeting defined metrics.
+7. Implement event persistence/review, optional encrypted clips, coverage-aware reports, weekly summaries and local export.
+8. Add the iOS adapter and signed physical-device overnight validation.
+9. Complete privacy/legal review, accessibility, store assets and overnight battery/thermal reliability evidence.
 
-Tests and type checks have been added for shared domain preferences, mobile session preconditions, SecureStore persistence and local notifications. The latest commits have **not yet received a new GitHub Actions run**, so these checks must not be described as passing. The last recorded CI run was on the pre-repair monorepo commit and failed; the relevant workflow configuration and TypeScript issue have since been corrected, but require a fresh run.
+## Verification record
 
-The web dashboard is a manually maintained engineering view, not live telemetry and not a sleep-data dashboard.
+- No GitHub Actions run has been started for the current delivery branch.
+- A local clone was attempted, but the execution environment could not resolve GitHub; consequently no local npm tests, TypeScript checks, Next.js build, Gradle build or APK size measurement could be completed here.
+- Do not represent code additions or unit-test source as passing checks until the relevant commands run in a suitable connected development environment and a physical device has been exercised.
+
+The dashboard is a manually maintained engineering control center. It contains no sleep data and is not a live CI telemetry service.
