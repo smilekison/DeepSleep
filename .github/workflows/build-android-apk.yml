@@ -62,12 +62,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22.13.0
-          cache: npm
-          cache-dependency-path: package-lock.json
       - name: Install pinned npm package-manager version
         run: npm install --global npm@11.6.2
       - name: Install workspace dependencies
-        run: npm ci --no-audit --no-fund
+        run: npm install --no-audit --no-fund
       - name: Generate Android native project
         working-directory: apps/mobile
         env:
