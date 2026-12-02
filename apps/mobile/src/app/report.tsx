@@ -17,6 +17,8 @@ export default function ReportScreen() {
   const { colors } = useAppTheme();
   const [coverage, setCoverage] = useState<CaptureCoverageSummary | null>(null);
   const [coverageError, setCoverageError] = useState<string | null>(null);\n  const [candidates, setCandidates] = useState<SnoreCandidateEvent[]>([]);
+  const [reviewingId, setReviewingId] = useState<string | null>(null);
+  const [reviewError, setReviewError] = useState<string | null>(null);
   const sessionId = snapshot.sessionId;
 
   const refreshCoverage = useCallback(async () => {
@@ -31,6 +33,19 @@ export default function ReportScreen() {
       setCoverageError(cause instanceof Error ? cause.message : 'Capture coverage could not be loaded.');\n      setCandidates([]);
     }
   }, [sessionId]);
+
+  const reviewCandidate = useCallback(async (eventId: string, reviewState: 'confirmed' | 'dismissed' | 'uncertain') => {
+    if (!sessionId || reviewingId) return;
+    setReviewingId(eventId);
+    setReviewError(null);
+    try {
+      setCandidates(await nativeCapture.updateSnoreCandidateReview(sessionId, eventId, reviewState));
+    } catch (cause) {
+      setReviewError(cause instanceof Error ? cause.message : 'The event review could not be saved.');
+    } finally {
+      setReviewingId(null);
+    }
+  }, [sessionId, reviewingId]);
 
   useEffect(() => { void refreshCoverage(); }, [refreshCoverage]);
 
@@ -66,6 +81,7 @@ export default function ReportScreen() {
         <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <Text style={[styles.cardTitle, { color: colors.text }]}>Possible snore-like sounds</Text>
           <Text style={[styles.body, { color: colors.muted }]}>These are local acoustic candidates from a conservative periodic-sound heuristic, not confirmed snoring and not a medical assessment. Fans, engines, speech and other rhythmic sounds can trigger false positives. Review each candidate with your own context.</Text>
+          {reviewError ? <Text accessibilityRole="alert" style={styles.error}>{reviewError}</Text> : null}
           {candidates.length === 0 ? (
             <Text style={[styles.eventEmpty, { color: colors.subtle }]}>No candidate segments were detected in the saved session.</Text>
           ) : candidates.map((event) => (
@@ -73,6 +89,11 @@ export default function ReportScreen() {
               <Text style={[styles.eventTitle, { color: colors.text }]}>Possible snore-like sound · {Math.round(event.confidence * 100)}% heuristic score</Text>
               <Text style={[styles.body, { color: colors.muted }]}>{new Date(event.startedAtUtc).toLocaleTimeString()} – {new Date(event.endedAtUtc).toLocaleTimeString()}</Text>
               <Text style={[styles.eventMeta, { color: colors.subtle }]}>{(event.durationMs / 1000).toFixed(1)} seconds · {event.reviewState.replace('_', ' ')}</Text>
+              <View style={styles.reviewActions}>
+                <Text onPress={() => void reviewCandidate(event.id, 'confirmed')} accessibilityRole="button" style={[styles.reviewAction, { color: colors.accent }]}>{reviewingId === event.id ? 'Saving…' : 'Mark as snore'}</Text>
+                <Text onPress={() => void reviewCandidate(event.id, 'dismissed')} accessibilityRole="button" style={[styles.reviewAction, { color: colors.accent }]}>Not a snore</Text>
+                <Text onPress={() => void reviewCandidate(event.id, 'uncertain')} accessibilityRole="button" style={[styles.reviewAction, { color: colors.accent }]}>Unsure</Text>
+              </View>
             </View>
           ))}
           <Text style={[styles.eventMeta, { color: colors.subtle }]}>Detector: periodic low-frequency heuristic {candidates[0]?.detectorVersion ?? '1.0.0'}. Not a trained ML model.</Text>
@@ -105,4 +126,6 @@ const styles = StyleSheet.create({
   card: { backgroundColor: '#FFFFFF', padding: 20, borderRadius: 18, borderColor: '#E3EAE5', borderWidth: 1, marginTop: 18 },
   cardTitle: { color: '#20372B', fontSize: 17, fontWeight: '700' },
   error: { color: '#A13E32', fontSize: 12, marginTop: 12 },\n  event: { borderTopWidth: 1, paddingTop: 14, marginTop: 14 },\n  eventTitle: { fontSize: 13, fontWeight: '700' },\n  eventMeta: { fontSize: 11, lineHeight: 17, marginTop: 6 },\n  eventEmpty: { fontSize: 13, marginTop: 16 },
+  reviewActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 16, marginTop: 12 },
+  reviewAction: { fontSize: 12, fontWeight: '700', paddingVertical: 4 },
 });
