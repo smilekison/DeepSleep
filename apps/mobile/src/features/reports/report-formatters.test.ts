@@ -31,6 +31,14 @@ const base: SessionReportExportData = {
 };
 
 describe('session report formatters', () => {
+  it('rejects invalid session IDs before writing an export file', async () => {
+    const { exportSessionCsv, exportSessionPdf } = await import('./session-export');
+    const invalid = { ...base, sessionId: '../outside' };
+    await expect(exportSessionCsv(invalid)).rejects.toThrow('Invalid session identifier.');
+    await expect(exportSessionPdf(invalid)).rejects.toThrow('Invalid session identifier.');
+  });
+
+
   it('generates a correctly escaped CSV without including raw audio', () => {
     const csv = buildSessionCsv(base);
     expect(csv).toContain('"recordType","sessionId"');
