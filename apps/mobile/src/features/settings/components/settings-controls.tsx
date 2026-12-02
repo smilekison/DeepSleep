@@ -64,6 +64,7 @@ export function SettingsChoice({ label, selected, onPress }: {
 }
 
 const styles = StyleSheet.create({
+  section: { padding: 17, marginTop: 18 },
   sectionTitle: { fontSize: 16, fontWeight: '700' },
   sectionContent: { marginTop: 14 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 },
