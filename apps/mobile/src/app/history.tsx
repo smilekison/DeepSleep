@@ -3,6 +3,7 @@ import { Link, useFocusEffect } from 'expo-router';
 import { ActivityIndicator, Alert, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { deleteSessionAndAudio, listRecentSessions, type StoredSession } from '@/services/session-store';
 import { useAppTheme } from '@/theme/use-app-theme';
+import { nativeCapture } from '@/platform/audio/native-capture';
 
 function duration(seconds: number): string {
   const hours = Math.floor(seconds / 3600);
@@ -14,6 +15,7 @@ function duration(seconds: number): string {
 export default function HistoryScreen() {
   const { colors } = useAppTheme();
   const [sessions, setSessions] = useState<StoredSession[]>([]);
+  const [candidateCounts, setCandidateCounts] = useState<Record<string, { total: number; reviewed: number }>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -22,7 +24,13 @@ export default function HistoryScreen() {
     setLoading(true);
     setError(null);
     try {
-      setSessions(await listRecentSessions(7));
+      const recent = await listRecentSessions(7);
+      setSessions(recent);
+      const counts = await Promise.all(recent.map(async (session) => {
+        const events = await nativeCapture.getSnoreCandidates(session.id);
+        return [session.id, { total: events.length, reviewed: events.filter((event) => event.reviewState !== 'unreviewed').length }] as const;
+      }));
+      setCandidateCounts(Object.fromEntries(counts));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Your local session history could not be loaded.');
     } finally {
@@ -40,6 +48,7 @@ export default function HistoryScreen() {
         return;
       }
       setSessions((current) => current.filter((session) => session.id !== item.id));
+      setCandidateCounts((current) => { const next = { ...current }; delete next[item.id]; return next; });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'This session could not be deleted.');
     } finally {
@@ -72,6 +81,7 @@ export default function HistoryScreen() {
               <Text style={[styles.status, { color: colors.accent }]}>{item.status.toUpperCase()}</Text>
             </View>
             {item.endedAtUtc ? <Text style={[styles.meta, { color: colors.subtle }]}>Ended {new Date(item.endedAtUtc).toLocaleTimeString()}</Text> : null}
+            <Text style={[styles.meta, { color: colors.muted }]}>{candidateCounts[item.id]?.total ?? 0} possible snore-like candidates · {candidateCounts[item.id]?.reviewed ?? 0} reviewed</Text>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`Delete session from ${item.startedAtUtc ? new Date(item.startedAtUtc).toLocaleDateString() : 'unknown date'}`}
