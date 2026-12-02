@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRecordingSession } from '@/features/sessions/use-recording-session';
 import { getCaptureCoverageSummary, type CaptureCoverageSummary } from '@/services/session-store';
-import { useAppTheme } from '@/theme/use-app-theme';\nimport { nativeCapture, type SnoreCandidateEvent } from '@/platform/audio/native-capture';
+import { useAppTheme } from '@/theme/use-app-theme';
+import { nativeCapture, type SnoreCandidateEvent } from '@/platform/audio/native-capture';
 
 function formatDuration(seconds: number): string {
   const safe = Math.max(0, Math.floor(seconds));
@@ -16,7 +17,8 @@ export default function ReportScreen() {
   const { snapshot } = useRecordingSession();
   const { colors } = useAppTheme();
   const [coverage, setCoverage] = useState<CaptureCoverageSummary | null>(null);
-  const [coverageError, setCoverageError] = useState<string | null>(null);\n  const [candidates, setCandidates] = useState<SnoreCandidateEvent[]>([]);
+  const [coverageError, setCoverageError] = useState<string | null>(null);
+  const [candidates, setCandidates] = useState<SnoreCandidateEvent[]>([]);
   const [reviewingId, setReviewingId] = useState<string | null>(null);
   const [reviewError, setReviewError] = useState<string | null>(null);
   const sessionId = snapshot.sessionId;
@@ -24,13 +26,21 @@ export default function ReportScreen() {
   const refreshCoverage = useCallback(async () => {
     if (!sessionId) {
       setCoverage(null);
+      setCandidates([]);
       return;
     }
     try {
-      setCoverage(await getCaptureCoverageSummary(sessionId));
+      const [summary, detected] = await Promise.all([
+        getCaptureCoverageSummary(sessionId),
+        nativeCapture.getSnoreCandidates(sessionId),
+      ]);
+      setCoverage(summary);
+      setCandidates(detected);
       setCoverageError(null);
     } catch (cause) {
-      setCoverageError(cause instanceof Error ? cause.message : 'Capture coverage could not be loaded.');\n      setCandidates([]);
+      setCoverageError(cause instanceof Error ? cause.message : 'Capture coverage could not be loaded.');
+      setCandidates([]);
+      setCandidates([]);
     }
   }, [sessionId]);
 
@@ -125,7 +135,11 @@ const styles = StyleSheet.create({
   metricValue: { color: '#20372B', fontSize: 16, fontWeight: '700', marginTop: 10 },
   card: { backgroundColor: '#FFFFFF', padding: 20, borderRadius: 18, borderColor: '#E3EAE5', borderWidth: 1, marginTop: 18 },
   cardTitle: { color: '#20372B', fontSize: 17, fontWeight: '700' },
-  error: { color: '#A13E32', fontSize: 12, marginTop: 12 },\n  event: { borderTopWidth: 1, paddingTop: 14, marginTop: 14 },\n  eventTitle: { fontSize: 13, fontWeight: '700' },\n  eventMeta: { fontSize: 11, lineHeight: 17, marginTop: 6 },\n  eventEmpty: { fontSize: 13, marginTop: 16 },
+  error: { color: '#A13E32', fontSize: 12, marginTop: 12 },
+  event: { borderTopWidth: 1, paddingTop: 14, marginTop: 14 },
+  eventTitle: { fontSize: 13, fontWeight: '700' },
+  eventMeta: { fontSize: 11, lineHeight: 17, marginTop: 6 },
+  eventEmpty: { fontSize: 13, marginTop: 16 },
   reviewActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 16, marginTop: 12 },
   reviewAction: { fontSize: 12, fontWeight: '700', paddingVertical: 4 },
 });
