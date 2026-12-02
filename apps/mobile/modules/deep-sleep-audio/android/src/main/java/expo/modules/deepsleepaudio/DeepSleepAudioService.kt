@@ -359,6 +359,7 @@ class DeepSleepAudioService : Service() {
   private fun pauseCapture() {
     if (!running || paused) return
     paused = true
+    ambientPlayer?.stop()
     try { recorder?.stop() } catch (_: Throwable) { }
     val deadline = System.currentTimeMillis() + 5_000L
     synchronized(workerMonitor) {
@@ -412,6 +413,7 @@ class DeepSleepAudioService : Service() {
     stopRequested = true
     running = false
     paused = false
+    ambientPlayer?.stop()
     synchronized(workerMonitor) { workerMonitor.notifyAll() }
     try { recorder?.stop() } catch (_: Throwable) { }
     worker?.join(10_000)
