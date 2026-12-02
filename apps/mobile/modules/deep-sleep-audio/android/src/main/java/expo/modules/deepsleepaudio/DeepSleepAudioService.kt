@@ -297,7 +297,7 @@ class DeepSleepAudioService : Service() {
     if (!temporary.renameTo(target)) throw IllegalStateException("Unable to commit local sound-event metadata.")
   }
 
-  fun updateSnoreCandidateReview(context: Context, id: String, eventId: String, reviewState: String): List<Map<String, Any?>> {
+  fun updateSoundEventReview(context: Context, id: String, eventId: String, reviewState: String): List<Map<String, Any?>> {
     require(id.matches(Regex("[A-Za-z0-9_-]{1,80}"))) { "Invalid session identifier." }
     require(eventId.matches(Regex("[A-Za-z0-9_-]{1,100}"))) { "Invalid event identifier." }
     require(reviewState in setOf("confirmed", "dismissed", "uncertain")) { "Invalid review state." }

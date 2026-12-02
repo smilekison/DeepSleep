@@ -100,7 +100,7 @@ export default function SettingsScreen() {
         <Text style={[styles.title, { color: colors.text }]}>Privacy & settings</Text>
         <Text style={styles.body}>These preferences are stored locally on this device. No account or analytics are used.</Text>
 
-        <Section title="Recording preferences" description="Maximum duration is enforced by the app during active recording. Other retention controls remain pending encrypted storage.">
+        <Section title="Recording preferences" description="Maximum duration is enforced during recording. Retention and optional event-clip preferences are saved but not automatically enforced yet.">
           <View style={styles.row}>
             <View style={styles.flex}>
               <Text style={[styles.rowTitle, { color: colors.text }]}>Maximum session duration</Text>
@@ -114,19 +114,19 @@ export default function SettingsScreen() {
           </View>
           <View style={[styles.separator, { backgroundColor: colors.border }]} />
           <Text style={styles.rowTitle}>Raw audio retention</Text>
-          <Text style={styles.helper}>Zero days means process-only retention. Longer retention will require encrypted local storage.</Text>
+          <Text style={styles.helper}>Choose your intended retention period. Until automatic cleanup is implemented, remove old sessions manually from History.</Text>
           <View style={styles.chips}>
             {retentionOptions.map((days) => <Choice key={days} selected={preferences.rawAudioRetentionDays === days} label={days === 0 ? 'Process only' : `${days} days`} onPress={() => setPreferences((current) => ({ ...current, rawAudioRetentionDays: days }))} />)}
           </View>
           <View style={styles.separator} />
-          <ToggleRow title="Save event clips" description="Off by default. Clips will only be saved after you enable this option." value={preferences.saveEventClips} onChange={(value) => setPreferences((current) => ({ ...current, saveEventClips: value }))} />
+          <ToggleRow title="Save event clips" description="Off by default. Optional audio-clip extraction is not available in this version." value={preferences.saveEventClips} onChange={(value) => setPreferences((current) => ({ ...current, saveEventClips: value }))} />
           {preferences.saveEventClips ? <>
             <Text style={[styles.rowTitle, styles.topSpace]}>Saved clip retention</Text>
             <View style={styles.chips}>
               {clipRetentionOptions.map((days) => <Choice key={days} selected={preferences.clipRetentionDays === days} label={`${days} days`} onPress={() => setPreferences((current) => ({ ...current, clipRetentionDays: days }))} />)}
             </View>
           </> : null}
-          <Text style={[styles.footnote, { color: colors.warning }]}>Audio capture and encrypted segment storage are not active in this build. These retention settings are persisted but are not yet applied to recorded files.</Text>
+          <Text style={[styles.footnote, { color: colors.warning }]}>Encrypted audio is stored locally. Automatic retention enforcement and optional event-clip extraction are not yet implemented; these settings are saved but do not delete or trim existing recordings.</Text>
         </Section>
 
         <Section title="Local notifications" description="Reminders are private, local notifications. They never contain detected sound labels.">
@@ -135,6 +135,16 @@ export default function SettingsScreen() {
           <View style={styles.separator} />
           <ToggleRow title="Morning summary reminder" description="A reminder to open DeepSleep and review your night." value={preferences.notifications.morningSummaryEnabled} onChange={(value) => updateNotifications({ morningSummaryEnabled: value })} />
           {preferences.notifications.morningSummaryEnabled ? <TimeField label="Summary time" value={preferences.notifications.morningSummaryTime} onChange={(value) => updateNotifications({ morningSummaryTime: value })} /> : null}
+        </Section>
+
+        <Section title="Open-source notices" description="The on-device sound classifier and its category labels use third-party open-source components.">
+          <Text style={[styles.rowTitle, { color: colors.text }]}>YAMNet audio-event classifier</Text>
+          <Text style={styles.helper}>Google MediaPipe Tasks Audio · model distributed under Apache License 2.0. Inference runs on this device; the model is included in the Android app.</Text>
+          <View style={styles.separator} />
+          <Text style={[styles.rowTitle, { color: colors.text }]}>AudioSet ontology labels</Text>
+          <Text style={styles.helper}>AudioSet class names are attributed to Google and licensed under Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0).</Text>
+          <Link href="https://research.google.com/audioset/" style={[styles.link, { color: colors.accent }]}>View AudioSet and label ontology</Link>
+          <Link href="https://creativecommons.org/licenses/by-sa/4.0/" style={[styles.link, { color: colors.accent }]}>View CC BY-SA 4.0 licence</Link>
         </Section>
 
         <Section title="Appearance & history" description="The initial experience follows your device settings.">
@@ -167,7 +177,7 @@ export default function SettingsScreen() {
         }} style={styles.withdrawButton}>
           <Text style={styles.withdrawText}>Withdraw recording consent and stop capture</Text>
         </Pressable>
-        <Text style={[styles.note, { color: colors.subtle }]}>Recording consent, microphone permission, optional clip saving and retention are separate choices. Scheduled recording and verified data deletion will be enabled only after their native services are implemented.</Text>
+        <Text style={[styles.note, { color: colors.subtle }]}>Recording consent, microphone permission, optional clip saving and retention are separate choices. Scheduled recording is not available. You can delete a saved session from History; this removes its encrypted audio and local sound-event metadata.</Text>
       </ScrollView>
     </SafeAreaView>
   );

@@ -20,7 +20,7 @@ internal class YamnetSoundEventDetector(context: Context) : AutoCloseable {
     val durationMs: Long,
     val score: Double,
     val detector: String = "yamnet-audioset",
-    val detectorVersion: String = "1.1.1",
+    val detectorVersion: String = "yamnet-1",
   )
 
   private data class ActiveEvent(

@@ -4,7 +4,7 @@ const path = require('node:path');
 const { withAndroidManifest, withAppBuildGradle, withDangerousMod } = require('@expo/config-plugins');
 
 const AUDIO_TASKS_VERSION = '1.1.1';
-const MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/audio_classifier/yamnet/float32/latest/yamnet.tflite';
+const MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/audio_classifier/yamnet/float32/1/yamnet.tflite';
 const MODEL_SHA256 = '4d8b4a53282dc83ef04e3e7dbc4fbc98082e34e44ed798e16c3a0cdd4c584faf';
 const MODEL_BYTES = 4_126_810;
 
