@@ -14,6 +14,7 @@ import android.media.MediaRecorder
 import android.os.Build
 import android.os.IBinder
 import android.os.Process
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import java.io.File
 import java.io.FileOutputStream
@@ -93,8 +94,11 @@ class DeepSleepAudioService : Service() {
         prefs.edit().putString("detectionStatus", "ready").putString("detectionReason", null).apply()
       } catch (modelError: Throwable) {
         soundDetector = null
+        // Preserve the full native cause in Logcat. Persist a short, actionable
+        // message instead of exposing obfuscated implementation details in the UI.
+        Log.e(LOG_TAG, "On-device sound analysis failed to initialise.", modelError)
         prefs.edit().putString("detectionStatus", "unavailable")
-          .putString("detectionReason", modelError.message ?: "The on-device sound model could not be loaded.")
+          .putString("detectionReason", "Sound analysis could not start. Recording is continuing, but snore detection is unavailable.")
           .apply()
       }
       val minimum = AudioRecord.getMinBufferSize(SAMPLE_RATE, CHANNEL, ENCODING)
@@ -437,6 +441,7 @@ class DeepSleepAudioService : Service() {
     const val EXTRA_SESSION_ID = "sessionId"
     const val EXTRA_CONSENT_VERSION = "consentVersion"
     private const val PREFS = "deepsleep_native_capture"
+    private const val LOG_TAG = "DeepSleepAudio"
     private const val NOTIFICATION_ID = 7301
     private const val SAMPLE_RATE = 16_000
     private const val CHANNEL = AudioFormat.CHANNEL_IN_MONO

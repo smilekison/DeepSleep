@@ -16,5 +16,7 @@ android {
 
 dependencies {
   implementation 'androidx.core:core-ktx:1.17.0'
-  implementation 'com.google.mediapipe:tasks-audio:1.1.1'
+  // Keep MediaPipe Audio on a fixed, tested release. 1.2.3 includes
+  // runtime fixes released after the 1.1.x line used by the first APKs.
+  implementation 'com.google.mediapipe:tasks-audio:1.2.3'
 }

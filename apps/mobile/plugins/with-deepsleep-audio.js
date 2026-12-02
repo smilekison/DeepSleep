@@ -46,7 +46,7 @@ module.exports = function withDeepSleepAudio(config) {
 
     const response = await fetch(MODEL_URL);
     if (!response.ok) throw new Error('DeepSleep could not download the YAMNet model (HTTP ' + response.status + ').');
-    const model = new Uint8Array(await response.arrayBuffer());
+    const model = Buffer.from(await response.arrayBuffer());
     const digest = crypto.createHash('sha256').update(model).digest('hex');
     if (model.length !== MODEL_BYTES || digest !== MODEL_SHA256) {
       throw new Error('DeepSleep rejected the YAMNet model: unexpected size or SHA-256 (' + digest + ').');

@@ -75,7 +75,7 @@ class DeepSleepAudioModule : Module() {
     return DeepSleepAudioService.snapshot(context)["status"] as? String ?: "idle"
   }
 
-  private fun awaitServiceState(expected: String) {
+  private suspend fun awaitServiceState(expected: String) {
     val context = appContext.reactContext ?: throw IllegalStateException("React context is unavailable.")
     repeat(100) {
       val snapshot = DeepSleepAudioService.snapshot(context)
@@ -85,7 +85,7 @@ class DeepSleepAudioModule : Module() {
         val reason = snapshot["reason"] as? String
         throw IllegalStateException(reason ?: "Native audio service entered $status.")
       }
-      Thread.sleep(50)
+      kotlinx.coroutines.delay(50)
     }
     throw IllegalStateException("Native audio service did not reach $expected before the command deadline.")
   }

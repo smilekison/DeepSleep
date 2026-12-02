@@ -10,6 +10,4 @@ export interface RecordingSnapshot {
   error: string | null;
   gapCount: number;
   lastCommittedAudioAtUtc: string | null;
-  detectionStatus: 'ready' | 'unavailable' | null;
-  detectionReason: string | null;
 }

@@ -1,9 +1,4 @@
 import { buildSessionCsv, buildSessionPdfHtml, type SessionReportExportData } from './report-formatters';
-import { exportSessionCsv, exportSessionPdf } from './session-export';
-
-jest.mock('expo-file-system/legacy', () => ({}));
-jest.mock('expo-print', () => ({}));
-jest.mock('expo-sharing', () => ({}));
 
 const baseEvent = {
   id: 'event-1',
@@ -37,6 +32,7 @@ const base: SessionReportExportData = {
 
 describe('session report formatters', () => {
   it('rejects invalid session IDs before writing an export file', async () => {
+    const { exportSessionCsv, exportSessionPdf } = await import('./session-export');
     const invalid = { ...base, sessionId: '../outside' };
     await expect(exportSessionCsv(invalid)).rejects.toThrow('Invalid session identifier.');
     await expect(exportSessionPdf(invalid)).rejects.toThrow('Invalid session identifier.');
