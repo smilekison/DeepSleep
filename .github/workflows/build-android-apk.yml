@@ -89,17 +89,21 @@ jobs:
           "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-37" "build-tools;37.0.0"
       - name: Build debug APK
         working-directory: apps/mobile/android
-        run: ./gradlew --no-daemon --stacktrace assembleDebug
+        run: ./gradlew --no-daemon --stacktrace assembleDebug assembleRelease
       - name: Verify APK
         run: |
-          APK="apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk"
-          test -s "$APK"
-          sha256sum "$APK"
-          du -h "$APK"
+          DEBUG_APK="apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk"
+          RELEASE_APK="apps/mobile/android/app/build/outputs/apk/release/app-release.apk"
+          test -s "$DEBUG_APK"
+          test -s "$RELEASE_APK"
+          sha256sum "$DEBUG_APK" "$RELEASE_APK"
+          du -h "$DEBUG_APK" "$RELEASE_APK"
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
-          name: deepsleep-android-debug-apk
-          path: apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          name: deepsleep-android-apks
+          path: |
+            apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+            apps/mobile/android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
