@@ -1,0 +1,10 @@
+# Generated Expo native projects
+android/
+ios/
+.expo/
+.expo-shared/
+
+# Local build output
+build/
+dist/
+coverage/

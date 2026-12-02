@@ -16,6 +16,7 @@ import java.time.Instant
  */
 internal class YamnetSoundEventDetector(context: Context) : AutoCloseable {
   data class Event(
+    val id: String,
     val type: String,
     val label: String,
     val startedAtUtc: String,
@@ -51,6 +52,7 @@ internal class YamnetSoundEventDetector(context: Context) : AutoCloseable {
   private val window = FloatArray(WINDOW_SAMPLES)
   private var windowCount = 0
   private val activeEvents = linkedMapOf<String, ActiveEvent>()
+  private var eventSequence = 0
 
   /** Accept little-endian mono PCM16 and return sound events that have ended. */
   fun accept(bytes: ByteArray, length: Int, readEndEpochMs: Long): List<Event> {
@@ -132,7 +134,9 @@ internal class YamnetSoundEventDetector(context: Context) : AutoCloseable {
     val minimumFrames = if (active.type == "snoring_candidate") MIN_SNORE_FRAMES else MIN_ENVIRONMENT_FRAMES
     val duration = (active.endedAtMs - active.startedAtMs).coerceAtLeast(0L)
     if (active.frames < minimumFrames || duration < minimumFrames * WINDOW_MILLIS) return null
+    eventSequence += 1
     return Event(
+      id = "event-$eventSequence",
       type = active.type,
       label = active.label,
       startedAtUtc = Instant.ofEpochMilli(active.startedAtMs).toString(),
