@@ -23,7 +23,7 @@ jest.mock('@/platform/audio/native-capture', () => ({
 // session-store caches the opened database promise for the lifetime of the app.
 // Keep one shared in-memory database mock and change its methods per test instead
 // of replacing openDatabaseAsync after the repository has cached the first result.
-var mockSQLiteDatabase: {
+let mockSQLiteDatabase: {
   execAsync: jest.Mock;
   runAsync: jest.Mock;
   getFirstAsync: jest.Mock;
