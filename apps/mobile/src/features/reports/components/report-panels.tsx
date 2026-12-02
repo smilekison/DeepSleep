@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { SoundEvent } from '@/platform/audio/native-capture';
+import { SurfaceCard } from '@/components';
 
 export interface ReportPalette {
   text: string;
@@ -18,7 +19,7 @@ export function SoundEventList({ events, colors, reviewingId, error, onReview }:
   onReview: (eventId: string, reviewState: 'confirmed' | 'dismissed' | 'uncertain') => void;
 }) {
   return (
-    <View style={styles.cardShell}>
+    <SurfaceCard style={styles.cardShell}>
       <Text style={[styles.cardTitle, { color: colors.text }]}>On-device sound events</Text>
       <Text style={[styles.body, { color: colors.muted }]}>YAMNet classifies short audio windows locally using its AudioSet sound categories, including snoring and environmental sounds. Scores are model outputs, not calibrated medical probabilities. Review events with your own context; this is not a sleep-apnoea diagnosis.</Text>
       {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
@@ -37,7 +38,7 @@ export function SoundEventList({ events, colors, reviewingId, error, onReview }:
         </View>
       ))}
       <Text style={[styles.meta, { color: colors.subtle }]}>Model: YAMNet AudioSet {events[0]?.detectorVersion ?? 'yamnet-1'}. Results are not a medical diagnosis.</Text>
-    </View>
+    </SurfaceCard>
   );
 }
 
@@ -65,7 +66,7 @@ export function ReportExportPanel({ colors, exporting, error, disabled, onPdf, o
   onCsv: () => void;
 }) {
   return (
-    <View style={[styles.cardShell, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+    <SurfaceCard style={styles.cardShell}>
       <Text style={[styles.cardTitle, { color: colors.text }]}>Export this report</Text>
       <Text style={[styles.body, { color: colors.muted }]}>Share a PDF summary or CSV data file. Raw audio is never included.</Text>
       <View style={styles.actions}>
@@ -79,12 +80,12 @@ export function ReportExportPanel({ colors, exporting, error, disabled, onPdf, o
         </Pressable>
       </View>
       {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
-    </View>
+    </SurfaceCard>
   );
 }
 
 const styles = StyleSheet.create({
-  cardShell: { backgroundColor: '#FFFFFF', borderRadius: 18, borderWidth: 1, borderColor: '#E3EAE5', padding: 20, marginTop: 18 },
+  cardShell: { padding: 20, marginTop: 18 },
   cardTitle: { fontSize: 17, fontWeight: '700' },
   body: { fontSize: 14, lineHeight: 22, marginTop: 10 },
   error: { color: '#A13E32', fontSize: 12, marginTop: 12 },
