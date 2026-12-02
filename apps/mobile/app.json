@@ -47,7 +47,8 @@
             "enableBundleCompression": true,
             "buildArchs": [
               "arm64-v8a"
-            ]
+            ],
+            "extraProguardRules": "# MediaPipe Tasks uses reflection for generated protobuf fields; preserve their names.\n-keepclassmembers class * extends com.google.protobuf.GeneratedMessageLite { *; }\n# MediaPipe's Flogger caller lookup inspects stack frames at runtime.\n-keep class com.google.common.flogger.** { *; }\n# Keep task and framework entry points used by MediaPipe's native/JNI bridge.\n-keep class com.google.mediapipe.tasks.audio.** { *; }\n-keep class com.google.mediapipe.tasks.core.** { *; }\n-keep class com.google.mediapipe.tasks.components.** { *; }\n-keep class com.google.mediapipe.framework.** { *; }\n# Keep MediaPipe's generated protocol-buffer descriptors.\n-keep class com.google.mediapipe.proto.** { *; }\n-keep class com.google.protobuf.** { *; }\n-dontwarn com.google.mediapipe.**\n-dontwarn com.google.protobuf.**"
           },
           "ios": {
             "deploymentTarget": "16.4"
