@@ -125,7 +125,6 @@ export default function ReportScreen() {
       setExporting(false);
     }
   }, [sessionId, exporting, candidates, sessionDurationSeconds, coverage]);
-  
   const started = sessionStartedAtUtc ? new Date(sessionStartedAtUtc).toLocaleString() : 'Not recorded';
   const ended = sessionEndedAtUtc ? new Date(sessionEndedAtUtc).toLocaleString() : 'Session not finalised';
   const coverageLabel = coverage?.coveragePercent === null || coverage === null
@@ -139,7 +138,7 @@ export default function ReportScreen() {
         <Text style={[styles.title, { color: colors.text }]}>Your night, clearly explained.</Text>
         <Text style={[styles.body, { color: colors.muted }]}>These values describe the audio capture session, not sleep duration or a clinical sleep assessment.</Text>
         <View style={styles.grid}>
-          <Metric label="Elapsed recording time" value={formatDuration(snapshot.durationSeconds)} colors={colors} />
+          <Metric label="Elapsed recording time" value={formatDuration(sessionDurationSeconds)} colors={colors} />
           <Metric label="Session status" value={sessionStatus.toUpperCase()} colors={colors} />
           <Metric label="Started" value={started} colors={colors} />
           <Metric label="Ended" value={ended} colors={colors} />
