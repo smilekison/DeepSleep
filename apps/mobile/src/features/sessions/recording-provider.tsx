@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AudioModule } from 'expo-audio';
 import type { ReactNode } from 'react';
 import { loadLatestSession, saveCaptureSegment, saveSessionRecord } from '@/services/session-store';
 import { hasCurrentRecordingConsent, readRecordingConsent, withdrawRecordingConsent } from '@/services/recording-consent';
 import { loadPreferences } from '@/services/preferences';
 import { nativeCapture } from '@/platform/audio/native-capture';
 import type { CaptureSnapshot } from '@/platform/audio/audio-capture';
+import { ensureMicrophonePermission, hasMicrophonePermission } from '@/platform/permissions/microphone';
 import { RecordingContext, type RecordingContextValue, type RecordingPreferences } from './recording-context';
 import type { RecordingSnapshot, RecordingStatus } from './recording-types';
 
@@ -112,9 +112,7 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
     setSnapshot(preparing);
     try {
       if (!(await hasCurrentRecordingConsent())) throw new Error('Recording consent is required. Review the recording disclosure before starting.');
-      const permission = await AudioModule.getRecordingPermissionsAsync();
-      const granted = permission.granted ? permission : await AudioModule.requestRecordingPermissionsAsync();
-      if (!granted.granted) throw new Error('Microphone permission is required to record a sleep session.');
+      await ensureMicrophonePermission();
       const consent = await readRecordingConsent();
       if (!consent?.granted || !consent.consentVersion) throw new Error('Current recording consent could not be verified.');
       await saveSessionRecord({ ...preparing, recordingUri: null });
@@ -170,8 +168,7 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
     setBusy(true);
     try {
       if (!(await hasCurrentRecordingConsent())) throw new Error('Recording consent has been withdrawn.');
-      const permission = await AudioModule.getRecordingPermissionsAsync();
-      if (!permission.granted) throw new Error('Microphone permission is no longer available. Re-enable it before resuming.');
+      if (!(await hasMicrophonePermission())) throw new Error('Microphone permission is no longer available. Re-enable it before resuming.');
       const before = await nativeCapture.getSnapshot();
       if (before.status !== 'paused' || before.sessionId !== current.sessionId) throw new Error('Native capture no longer matches this session.');
       await nativeCapture.resume();
