@@ -11,7 +11,7 @@ import type { RecordingSnapshot, RecordingStatus } from './recording-types';
 
 const initialSnapshot: RecordingSnapshot = {
   status: 'idle', sessionId: null, startedAtUtc: null, endedAtUtc: null,
-  durationSeconds: 0, recordingUri: null, error: null, gapCount: 0, lastCommittedAudioAtUtc: null,
+  durationSeconds: 0, recordingUri: null, error: null, gapCount: 0, lastCommittedAudioAtUtc: null, detectionStatus: null, detectionReason: null,
 };
 
 function fromNativeSnapshot(native: CaptureSnapshot, fallback: RecordingSnapshot): RecordingSnapshot {
@@ -23,6 +23,8 @@ function fromNativeSnapshot(native: CaptureSnapshot, fallback: RecordingSnapshot
     durationSeconds: Math.max(fallback.durationSeconds, native.capturedSeconds),
     gapCount: native.gapCount,
     lastCommittedAudioAtUtc: native.lastCommittedAudioAtUtc,
+    detectionStatus: native.detectionStatus ?? fallback.detectionStatus,
+    detectionReason: native.detectionReason ?? fallback.detectionReason,
     error: native.reason ?? fallback.error,
   };
 }
