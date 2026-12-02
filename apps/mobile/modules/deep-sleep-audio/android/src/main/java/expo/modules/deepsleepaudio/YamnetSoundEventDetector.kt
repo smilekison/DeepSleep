@@ -2,6 +2,9 @@ package expo.modules.deepsleepaudio
 
 import android.content.Context
 import com.google.mediapipe.tasks.audio.audioclassifier.AudioClassifier
+import com.google.mediapipe.tasks.audio.audioclassifier.AudioClassifier.AudioClassifierOptions
+import com.google.mediapipe.tasks.audio.core.RunningMode
+import com.google.mediapipe.tasks.core.BaseOptions
 import com.google.mediapipe.tasks.components.containers.AudioData
 import com.google.mediapipe.tasks.components.containers.AudioData.AudioDataFormat
 import java.time.Instant
@@ -32,7 +35,14 @@ internal class YamnetSoundEventDetector(context: Context) : AutoCloseable {
     var scoreTotal: Double,
   )
 
-  private val classifier = AudioClassifier.createFromFile(context, MODEL_ASSET)
+  private val classifier = AudioClassifier.createFromOptions(
+    context,
+    AudioClassifierOptions.builder()
+      .setBaseOptions(BaseOptions.builder().setModelAssetPath(MODEL_ASSET).build())
+      .setRunningMode(RunningMode.AUDIO_CLIPS)
+      .setMaxResults(5)
+      .build()
+  )
   private val format = AudioDataFormat.builder()
     .setNumOfChannels(1)
     .setSampleRate(SAMPLE_RATE.toFloat())
