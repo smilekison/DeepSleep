@@ -80,9 +80,15 @@ internal class GentleAmbientPlayer : AutoCloseable {
           samples[index] = (tone * envelope * modulation * SAMPLE_AMPLITUDE * Short.MAX_VALUE)
             .toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
         }
-        val written = track.write(samples, 0, samples.size, AudioTrack.WRITE_BLOCKING)
-        if (written <= 0) break
-        frame += written
+        var writtenTotal = 0
+        while (writtenTotal < samples.size && !stopRequested) {
+          val written = track.write(samples, writtenTotal, samples.size - writtenTotal, AudioTrack.WRITE_BLOCKING)
+          if (written <= 0) break
+          writtenTotal += written
+        }
+        if (writtenTotal <= 0) break
+        frame += writtenTotal
+        if (writtenTotal < samples.size) break
       }
     } finally {
       try {

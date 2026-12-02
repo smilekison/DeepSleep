@@ -28,6 +28,7 @@ const nativeModule = requireOptionalNativeModule<NativeCaptureModule>('DeepSleep
 export const nativeCapture: NativeCapturePort & {
   getSoundEvents(sessionId: string): Promise<SoundEvent[]>;
   updateSoundEventReview(sessionId: string, eventId: string, reviewState: 'confirmed' | 'dismissed' | 'uncertain'): Promise<SoundEvent[]>;
+  setSnoreResponseEnabled(enabled: boolean): Promise<void>;
 } = {
   async getSoundEvents(sessionId) {
     if (!nativeModule) return [];
