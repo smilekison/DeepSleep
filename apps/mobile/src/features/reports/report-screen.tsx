@@ -143,4 +143,5 @@ const styles = StyleSheet.create({
   metricValue: { color: '#20372B', fontSize: 16, fontWeight: '700', marginTop: 10 },
   card: { backgroundColor: '#FFFFFF', padding: 20, borderRadius: 18, borderColor: '#E3EAE5', borderWidth: 1, marginTop: 18 },
   cardTitle: { color: '#20372B', fontSize: 17, fontWeight: '700' },
+  error: { color: '#A13E32', fontSize: 12, marginTop: 10 },
 });

@@ -1,7 +1,8 @@
 import React from 'react';
 import { act, renderHook, type RenderHookResult } from '@testing-library/react-native';
-import { RecordingProvider, useRecordingSession } from './recording-provider';
-import type { RecordingContextValue } from './recording-provider';
+import { RecordingProvider } from './recording-provider';
+import { useRecordingSession } from './use-recording-session';
+import type { RecordingContextValue } from './recording-context';
 import { AudioModule } from 'expo-audio';
 import { hasCurrentRecordingConsent, readRecordingConsent, withdrawRecordingConsent } from '@/services/recording-consent';
 import { loadLatestSession, saveCaptureSegment, saveSessionRecord } from '@/services/session-store';

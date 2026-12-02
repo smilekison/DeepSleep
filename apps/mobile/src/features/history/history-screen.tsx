@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Link, useFocusEffect } from 'expo-router';
 import { ActivityIndicator, Alert, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { deleteSessionAndAudio, listRecentSessions, type StoredSession } from '@/services/session-store';
@@ -56,7 +56,6 @@ export default function HistoryScreen() {
     }
   }, []);
 
-  useEffect(() => { void refresh(); }, [refresh]);
   useFocusEffect(useCallback(() => { void refresh(); }, [refresh]));
 
   return (

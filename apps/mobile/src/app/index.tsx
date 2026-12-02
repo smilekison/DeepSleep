@@ -5,6 +5,10 @@ import { hasCurrentRecordingConsent } from '@/services/recording-consent';
 import { useAppTheme } from '@/theme/use-app-theme';
 import { ActivityIndicator, SafeAreaView, Text, View } from 'react-native';
 
+export function getInitialRoute(hasConsent: boolean): '/consent' | '/session' {
+  return hasConsent ? '/session' : '/consent';
+}
+
 export default function IndexRoute() {
   const { colors } = useAppTheme();
   const [destination, setDestination] = useState<'/consent' | '/session' | null>(null);
@@ -13,7 +17,7 @@ export default function IndexRoute() {
     let mounted = true;
     void hasCurrentRecordingConsent()
       .then((granted) => {
-        if (mounted) setDestination(granted ? '/session' : '/consent');
+        if (mounted) setDestination(getInitialRoute(granted));
       })
       .catch(() => {
         // Fail closed: unreadable or invalid consent must never bypass onboarding.

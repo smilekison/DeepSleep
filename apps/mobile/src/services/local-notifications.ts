@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
+import { AndroidImportance } from 'expo-notifications';
 import type { DeepSleepPreferences } from '@deepsleep/domain';
 
 const CHANNEL_ID = 'deepsleep-reminders';
@@ -44,7 +45,7 @@ export async function syncLocalNotifications(preferences: DeepSleepPreferences):
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
       name: 'Sleep reminders',
-      importance: Notifications.AndroidImportance.DEFAULT,
+      importance: AndroidImportance.DEFAULT,
       vibrationPattern: [],
       sound: null,
     });
