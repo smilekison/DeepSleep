@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRecordingSession } from '@/features/sessions/use-recording-session';
 import { useLocalSearchParams } from 'expo-router';
-import { getCaptureCoverageSummary, getSessionById, type CaptureCoverageSummary, type StoredSession } from '@/services/session-store';
+
 import { useAppTheme } from '@/theme/use-app-theme';
-import { nativeCapture, type SoundEvent } from '@/platform/audio/native-capture';
+
 import { exportSessionCsv, exportSessionPdf } from './session-export';
 import { ReportExportPanel, SoundEventList } from './components/report-panels';
+import { useSessionReport } from './use-session-report';
 
 
 function formatDuration(seconds: number): string {
@@ -21,68 +22,15 @@ export default function ReportScreen() {
   const { snapshot } = useRecordingSession();
   const params = useLocalSearchParams<{ sessionId?: string }>();
   const { colors } = useAppTheme();
-  const [storedSession, setStoredSession] = useState<StoredSession | null>(null);
-  const [coverage, setCoverage] = useState<CaptureCoverageSummary | null>(null);
-  const [coverageError, setCoverageError] = useState<string | null>(null);
-  const [candidates, setCandidates] = useState<SoundEvent[]>([]);
-  const [reviewingId, setReviewingId] = useState<string | null>(null);
-  const [reviewError, setReviewError] = useState<string | null>(null);
+
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const sessionId = params.sessionId ?? snapshot.sessionId;
+  const { storedSession, coverage, coverageError, events: candidates, reviewingId, reviewError, reviewEvent: reviewCandidate } = useSessionReport(sessionId, params.sessionId);
   const sessionStartedAtUtc = storedSession?.startedAtUtc ?? snapshot.startedAtUtc;
   const sessionEndedAtUtc = storedSession?.endedAtUtc ?? snapshot.endedAtUtc;
   const sessionDurationSeconds = storedSession?.durationSeconds ?? snapshot.durationSeconds;
   const sessionStatus = storedSession?.status ?? snapshot.status;
-
-  useEffect(() => {
-    let active = true;
-    if (!params.sessionId) {
-      setStoredSession(null);
-      return () => { active = false; };
-    }
-    void getSessionById(params.sessionId).then((record) => {
-      if (active) setStoredSession(record);
-    }).catch((cause) => {
-      if (active) setCoverageError(cause instanceof Error ? cause.message : 'The selected session could not be loaded.');
-    });
-    return () => { active = false; };
-  }, [params.sessionId]);
-
-  const refreshCoverage = useCallback(async () => {
-    if (!sessionId) {
-      setCoverage(null);
-      setCandidates([]);
-      return;
-    }
-    try {
-      const [summary, detected] = await Promise.all([
-        getCaptureCoverageSummary(sessionId),
-        nativeCapture.getSoundEvents(sessionId),
-      ]);
-      setCoverage(summary);
-      setCandidates(detected);
-      setCoverageError(null);
-    } catch (cause) {
-      setCoverageError(cause instanceof Error ? cause.message : 'Capture coverage could not be loaded.');
-      setCandidates([]);
-    }
-  }, [sessionId]);
-
-  const reviewCandidate = useCallback(async (eventId: string, reviewState: 'confirmed' | 'dismissed' | 'uncertain') => {
-    if (!sessionId || reviewingId) return;
-    setReviewingId(eventId);
-    setReviewError(null);
-    try {
-      setCandidates(await nativeCapture.updateSoundEventReview(sessionId, eventId, reviewState));
-    } catch (cause) {
-      setReviewError(cause instanceof Error ? cause.message : 'The event review could not be saved.');
-    } finally {
-      setReviewingId(null);
-    }
-  }, [sessionId, reviewingId]);
-
-  useEffect(() => { void refreshCoverage(); }, [refreshCoverage]);
 
   const exportCsv = useCallback(async () => {
     if (!sessionId || exporting) return;
