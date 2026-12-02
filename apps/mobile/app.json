@@ -44,7 +44,10 @@
             "buildToolsVersion": "37.0.0",
             "enableMinifyInReleaseBuilds": true,
             "enableShrinkResourcesInReleaseBuilds": true,
-            "enableBundleCompression": true
+            "enableBundleCompression": true,
+            "buildArchs": [
+              "arm64-v8a"
+            ]
           },
           "ios": {
             "deploymentTarget": "16.4"

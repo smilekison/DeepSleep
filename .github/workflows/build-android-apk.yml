@@ -1,4 +1,4 @@
-name: Build Android APKs (debug and minified release)
+name: Build Android APK (arm64 minified release)
 run-name: Android APK build (${{ github.ref_name }})
 
 on:
@@ -99,23 +99,19 @@ jobs:
             ln -s android-37.0 "$ANDROID_HOME/platforms/android-37"
           fi
           test -s "$ANDROID_HOME/platforms/android-37/android.jar"
-      - name: Build debug and minified release APKs
+      - name: Build minified arm64 release APK
         working-directory: apps/mobile/android
-        run: ./gradlew --no-daemon --stacktrace --build-cache --parallel --max-workers=2 assembleDebug assembleRelease
+        run: ./gradlew --no-daemon --stacktrace --build-cache --parallel --max-workers=2 -PreactNativeArchitectures=arm64-v8a assembleRelease
       - name: Verify APK
         run: |
-          DEBUG_APK="apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk"
           RELEASE_APK="apps/mobile/android/app/build/outputs/apk/release/app-release.apk"
-          test -s "$DEBUG_APK"
           test -s "$RELEASE_APK"
-          sha256sum "$DEBUG_APK" "$RELEASE_APK"
-          du -h "$DEBUG_APK" "$RELEASE_APK"
+          sha256sum "$RELEASE_APK"
+          du -h "$RELEASE_APK"
       - name: Upload installable APKs
         uses: actions/upload-artifact@v4
         with:
           name: deepsleep-android-apks
-          path: |
-            apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
-            apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+          path: apps/mobile/android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
