@@ -22,6 +22,8 @@ export function useSessionReport(sessionId: string | null, historicalSessionId?:
 
   useEffect(() => {
     let active = true;
+    setStoredSession(null);
+    setCoverageError(null);
     if (!historicalSessionId) {
       setStoredSession(null);
       return () => { active = false; };
@@ -35,6 +37,9 @@ export function useSessionReport(sessionId: string | null, historicalSessionId?:
   }, [historicalSessionId]);
 
   const refresh = useCallback(async () => {
+    setCoverageError(null);
+    setReviewError(null);
+    setReviewingId(null);
     if (!sessionId) {
       setCoverage(null);
       setEvents([]);
