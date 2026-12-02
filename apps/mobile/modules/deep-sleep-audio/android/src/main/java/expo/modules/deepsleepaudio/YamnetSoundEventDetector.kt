@@ -33,6 +33,7 @@ internal class YamnetSoundEventDetector(context: Context) : AutoCloseable {
     var endedAtMs: Long,
     var frames: Int,
     var scoreTotal: Double,
+    var missingFrames: Int = 0,
   )
 
   private val classifier = AudioClassifier.createFromOptions(
@@ -104,8 +105,10 @@ internal class YamnetSoundEventDetector(context: Context) : AutoCloseable {
         active.endedAtMs = endMs
         active.frames += 1
         active.scoreTotal += score
+        active.missingFrames = 0
       } else {
-        closeEvent(key)?.let(completed::add)
+        active.missingFrames += 1
+        if (active.missingFrames >= MAX_MISSING_FRAMES) closeEvent(key)?.let(completed::add)
       }
     }
 
@@ -155,6 +158,7 @@ internal class YamnetSoundEventDetector(context: Context) : AutoCloseable {
     private const val MAX_ENVIRONMENTAL_EVENTS_PER_WINDOW = 1
     private const val MIN_SNORE_FRAMES = 2
     private const val MIN_ENVIRONMENT_FRAMES = 1
+    private const val MAX_MISSING_FRAMES = 2
     private val ENVIRONMENTAL_LABELS = setOf(
       "Speech", "Conversation", "Music", "Dog", "Bark", "Cat", "Door", "Doorbell",
       "Alarm", "Siren", "Rain", "Wind", "Thunder", "Vehicle", "Car", "Traffic noise, roadway noise",
