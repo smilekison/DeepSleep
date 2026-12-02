@@ -39,10 +39,12 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22.13.0
+          cache: npm
+          cache-dependency-path: package-lock.json
       - name: Install pinned npm package-manager version
         run: npm install --global npm@11.6.2
       - name: Install workspace dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: Type-check workspaces
         run: npm run typecheck
       - name: Lint workspaces
@@ -70,7 +72,9 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Generate Android native project
         working-directory: apps/mobile
-        run: npx expo prebuild --platform android --no-install --non-interactive
+        env:
+          CI: '1'
+        run: npx expo prebuild --platform android --no-install
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
@@ -78,6 +82,10 @@ jobs:
           java-version: '17'
           cache: gradle
           cache-dependency-path: apps/mobile/android/*.gradle*
+      - name: Cache Gradle dependencies and build outputs
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-cleanup: on-success
       - name: Install Android SDK packages
         env:
           ANDROID_HOME: /usr/local/lib/android/sdk
@@ -89,10 +97,10 @@ jobs:
             exit 1
           fi
           yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses
-          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-37" "build-tools;37.0.0"
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-37.0" "build-tools;37.0.0"
       - name: Build debug and minified release APKs
         working-directory: apps/mobile/android
-        run: ./gradlew --no-daemon --stacktrace assembleDebug assembleRelease
+        run: ./gradlew --no-daemon --stacktrace --build-cache --parallel --max-workers=2 assembleDebug assembleRelease
       - name: Verify APK
         run: |
           DEBUG_APK="apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk"
