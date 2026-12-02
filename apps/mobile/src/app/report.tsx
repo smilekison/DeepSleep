@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRecordingSession } from '@/features/sessions/use-recording-session';
-import { getCaptureCoverageSummary, type CaptureCoverageSummary } from '@/services/session-store';
+import { useLocalSearchParams } from 'expo-router';
+import { getCaptureCoverageSummary, getSessionById, type CaptureCoverageSummary, type StoredSession } from '@/services/session-store';
 import { useAppTheme } from '@/theme/use-app-theme';
 import { nativeCapture, type SnoreCandidateEvent } from '@/platform/audio/native-capture';
 import * as Print from 'expo-print';
@@ -18,7 +19,9 @@ function formatDuration(seconds: number): string {
 
 export default function ReportScreen() {
   const { snapshot } = useRecordingSession();
+  const params = useLocalSearchParams<{ sessionId?: string }>();
   const { colors } = useAppTheme();
+  const [storedSession, setStoredSession] = useState<StoredSession | null>(null);
   const [coverage, setCoverage] = useState<CaptureCoverageSummary | null>(null);
   const [coverageError, setCoverageError] = useState<string | null>(null);
   const [candidates, setCandidates] = useState<SnoreCandidateEvent[]>([]);
@@ -26,7 +29,25 @@ export default function ReportScreen() {
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
-  const sessionId = snapshot.sessionId;
+  const sessionId = params.sessionId ?? snapshot.sessionId;
+  const sessionStartedAtUtc = storedSession?.startedAtUtc ?? snapshot.startedAtUtc;
+  const sessionEndedAtUtc = storedSession?.endedAtUtc ?? snapshot.endedAtUtc;
+  const sessionDurationSeconds = storedSession?.durationSeconds ?? snapshot.durationSeconds;
+  const sessionStatus = storedSession?.status ?? snapshot.status;
+
+  useEffect(() => {
+    let active = true;
+    if (!params.sessionId) {
+      setStoredSession(null);
+      return () => { active = false; };
+    }
+    void getSessionById(params.sessionId).then((record) => {
+      if (active) setStoredSession(record);
+    }).catch((cause) => {
+      if (active) setCoverageError(cause instanceof Error ? cause.message : 'The selected session could not be loaded.');
+    });
+    return () => { active = false; };
+  }, [params.sessionId]);
 
   const refreshCoverage = useCallback(async () => {
     if (!sessionId) {
@@ -44,7 +65,6 @@ export default function ReportScreen() {
       setCoverageError(null);
     } catch (cause) {
       setCoverageError(cause instanceof Error ? cause.message : 'Capture coverage could not be loaded.');
-      setCandidates([]);
       setCandidates([]);
     }
   }, [sessionId]);
@@ -71,7 +91,7 @@ export default function ReportScreen() {
     try {
       const rows: string[][] = [
         ['recordType', 'sessionId', 'startedAtUtc', 'endedAtUtc', 'durationSeconds', 'capturedSeconds', 'gapSeconds', 'eventId', 'eventStartedAtUtc', 'eventEndedAtUtc', 'eventDurationMs', 'heuristicScore', 'reviewState'],
-        ['session', sessionId, snapshot.startedAtUtc ?? '', snapshot.endedAtUtc ?? '', String(snapshot.durationSeconds), String(coverage?.capturedSeconds ?? 0), String(coverage?.gapSeconds ?? 0), '', '', '', '', '', ''],
+        ['session', sessionId, sessionStartedAtUtc ?? '', sessionEndedAtUtc ?? '', String(sessionDurationSeconds), String(coverage?.capturedSeconds ?? 0), String(coverage?.gapSeconds ?? 0), '', '', '', '', '', ''],
         ...candidates.map((event) => ['sound_event', sessionId, '', '', '', '', '', event.id, event.startedAtUtc, event.endedAtUtc, String(event.durationMs), String(event.confidence), event.reviewState]),
       ];
       const csv = rows.map((row) => row.map((value) => '"' + value.replace(/"/g, '""') + '"').join(',')).join('\n');
@@ -86,7 +106,7 @@ export default function ReportScreen() {
     } finally {
       setExporting(false);
     }
-  }, [sessionId, exporting, snapshot.startedAtUtc, snapshot.endedAtUtc, snapshot.durationSeconds, coverage, candidates]);
+  }, [sessionId, exporting, sessionStartedAtUtc, sessionEndedAtUtc, sessionDurationSeconds, coverage, candidates]);
 
   const exportPdf = useCallback(async () => {
     if (!sessionId || exporting) return;
@@ -95,7 +115,7 @@ export default function ReportScreen() {
     try {
       const safe = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
       const eventRows = candidates.map((event) => '<tr><td>' + safe(new Date(event.startedAtUtc).toLocaleString()) + '</td><td>' + (event.durationMs / 1000).toFixed(1) + ' s</td><td>' + Math.round(event.confidence * 100) + '%</td><td>' + safe(event.reviewState) + '</td></tr>').join('');
-      const html = '<html><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{font-family:Arial,sans-serif;padding:28px;color:#20372B}h1{font-size:24px}p{line-height:1.5;color:#52645A}.grid{display:flex;gap:12px;flex-wrap:wrap}.metric{border:1px solid #DCE5DF;border-radius:10px;padding:12px;min-width:130px}table{width:100%;border-collapse:collapse;margin-top:18px}td,th{padding:9px;border-bottom:1px solid #DCE5DF;text-align:left;font-size:12px}.note{margin-top:24px;font-size:11px}</style></head><body><h1>DeepSleep session report</h1><p>Session ' + safe(sessionId) + '</p><div class="grid"><div class="metric">Recording time<br><b>' + formatDuration(snapshot.durationSeconds) + '</b></div><div class="metric">Captured audio<br><b>' + formatDuration(coverage?.capturedSeconds ?? 0) + '</b></div><div class="metric">Known gaps<br><b>' + formatDuration(coverage?.gapSeconds ?? 0) + '</b></div></div><h2>Possible snore-like candidates</h2><table><thead><tr><th>Start</th><th>Duration</th><th>Heuristic score</th><th>Review</th></tr></thead><tbody>' + eventRows + '</tbody></table><p class="note">The detector is a heuristic, not a trained or clinically validated model. Candidate events may be false positives. Recording time is not sleep duration. DeepSleep does not diagnose sleep apnoea or other medical conditions. Audio is not included in this report.</p></body></html>';
+      const html = '<html><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{font-family:Arial,sans-serif;padding:28px;color:#20372B}h1{font-size:24px}p{line-height:1.5;color:#52645A}.grid{display:flex;gap:12px;flex-wrap:wrap}.metric{border:1px solid #DCE5DF;border-radius:10px;padding:12px;min-width:130px}table{width:100%;border-collapse:collapse;margin-top:18px}td,th{padding:9px;border-bottom:1px solid #DCE5DF;text-align:left;font-size:12px}.note{margin-top:24px;font-size:11px}</style></head><body><h1>DeepSleep session report</h1><p>Session ' + safe(sessionId) + '</p><div class="grid"><div class="metric">Recording time<br><b>' + formatDuration(sessionDurationSeconds) + '</b></div><div class="metric">Captured audio<br><b>' + formatDuration(coverage?.capturedSeconds ?? 0) + '</b></div><div class="metric">Known gaps<br><b>' + formatDuration(coverage?.gapSeconds ?? 0) + '</b></div></div><h2>Possible snore-like candidates</h2><table><thead><tr><th>Start</th><th>Duration</th><th>Heuristic score</th><th>Review</th></tr></thead><tbody>' + eventRows + '</tbody></table><p class="note">The detector is a heuristic, not a trained or clinically validated model. Candidate events may be false positives. Recording time is not sleep duration. DeepSleep does not diagnose sleep apnoea or other medical conditions. Audio is not included in this report.</p></body></html>';
       const file = await Print.printToFileAsync({ html });
       if (!(await Sharing.isAvailableAsync())) throw new Error('Sharing is not available on this device.');
       await Sharing.shareAsync(file.uri, { mimeType: 'application/pdf', dialogTitle: 'Export DeepSleep session report' });
@@ -104,10 +124,10 @@ export default function ReportScreen() {
     } finally {
       setExporting(false);
     }
-  }, [sessionId, exporting, candidates, snapshot.durationSeconds, coverage]);
+  }, [sessionId, exporting, candidates, sessionDurationSeconds, coverage]);
   
-  const started = snapshot.startedAtUtc ? new Date(snapshot.startedAtUtc).toLocaleString() : 'Not recorded';
-  const ended = snapshot.endedAtUtc ? new Date(snapshot.endedAtUtc).toLocaleString() : 'Session not finalised';
+  const started = sessionStartedAtUtc ? new Date(sessionStartedAtUtc).toLocaleString() : 'Not recorded';
+  const ended = sessionEndedAtUtc ? new Date(sessionEndedAtUtc).toLocaleString() : 'Session not finalised';
   const coverageLabel = coverage?.coveragePercent === null || coverage === null
     ? 'Not available'
     : `${coverage.coveragePercent}%`;
@@ -120,7 +140,7 @@ export default function ReportScreen() {
         <Text style={[styles.body, { color: colors.muted }]}>These values describe the audio capture session, not sleep duration or a clinical sleep assessment.</Text>
         <View style={styles.grid}>
           <Metric label="Elapsed recording time" value={formatDuration(snapshot.durationSeconds)} colors={colors} />
-          <Metric label="Session status" value={snapshot.status.toUpperCase()} colors={colors} />
+          <Metric label="Session status" value={sessionStatus.toUpperCase()} colors={colors} />
           <Metric label="Started" value={started} colors={colors} />
           <Metric label="Ended" value={ended} colors={colors} />
         </View>

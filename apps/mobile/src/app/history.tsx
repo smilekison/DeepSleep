@@ -82,6 +82,7 @@ export default function HistoryScreen() {
             </View>
             {item.endedAtUtc ? <Text style={[styles.meta, { color: colors.subtle }]}>Ended {new Date(item.endedAtUtc).toLocaleTimeString()}</Text> : null}
             <Text style={[styles.meta, { color: colors.muted }]}>{candidateCounts[item.id]?.total ?? 0} possible snore-like candidates · {candidateCounts[item.id]?.reviewed ?? 0} reviewed</Text>
+            <Link href={`/report?sessionId=${encodeURIComponent(item.id)}`} style={styles.link}>View session report</Link>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`Delete session from ${item.startedAtUtc ? new Date(item.startedAtUtc).toLocaleDateString() : 'unknown date'}`}
