@@ -39,7 +39,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22.13.0
-      - name: Install exact workspace dependencies
+      - name: Install pinned npm package-manager version
+        run: npm install --global npm@11.6.2
+      - name: Install workspace dependencies
         run: npm install --no-audit --no-fund
       - name: Type-check workspaces
         run: npm run typecheck
@@ -62,9 +64,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22.13.0
-          cache: npm
       - name: Install exact workspace dependencies
-        run: npm ci --no-audit --no-fund
+        run: npm install --no-audit --no-fund
       - name: Generate Android native project
         working-directory: apps/mobile
         run: npx expo prebuild --platform android --no-install --non-interactive
