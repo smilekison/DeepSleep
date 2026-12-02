@@ -49,11 +49,11 @@ apps/web/                      Optional informational dashboard
 
 From the repository root:
 
-- `npm ci` — reproducible workspace install (requires committed lockfile).
+- `npm install` — install the workspace dependencies. The repository currently has no committed npm lockfile, so exact dependency resolution is not yet reproducible; add and commit `package-lock.json` before switching CI to `npm ci`.
 - `npm run typecheck` — all workspace TypeScript checks.
 - `npm run lint` — all workspace lint checks.
 - `npm test` — all workspace tests.
 - `npm run format:check` — formatting check.
 - `npm run mobile:android` — generate/build the native Android app locally.
 
-The GitHub Actions workflow builds the Android debug APK from a clean checkout and uploads it as `deepsleep-android-debug-apk`.
+The GitHub Actions workflow runs workspace type checks, lint, tests and formatting checks, then generates the Android project and builds both a debug APK and a minified release APK. It uploads both in the `deepsleep-android-apks` artifact. Release builds enable R8, resource shrinking and JavaScript bundle compression; the debug APK remains available when debugging is needed.
