@@ -1,15 +1,16 @@
 import { Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import type { ReactNode } from 'react';
 import { useAppTheme } from '@/theme/use-app-theme';
+import { SurfaceCard } from '@/components';
 
 export function SettingsSection({ title, description, children }: { title: string; description: string; children: ReactNode }) {
   const { colors } = useAppTheme();
   return (
-    <View style={[styles.section, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+    <SurfaceCard style={styles.section}>
       <Text style={[styles.sectionTitle, { color: colors.text }]}>{title}</Text>
       <Text style={[styles.helper, { color: colors.muted }]}>{description}</Text>
       <View style={styles.sectionContent}>{children}</View>
-    </View>
+    </SurfaceCard>
   );
 }
 
@@ -63,7 +64,6 @@ export function SettingsChoice({ label, selected, onPress }: {
 }
 
 const styles = StyleSheet.create({
-  section: { borderWidth: 1, borderRadius: 18, padding: 17, marginTop: 18 },
   sectionTitle: { fontSize: 16, fontWeight: '700' },
   sectionContent: { marginTop: 14 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 },
