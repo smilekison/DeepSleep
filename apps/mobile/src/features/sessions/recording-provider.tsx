@@ -279,8 +279,3 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
   }), [snapshot, busy, start, pause, resume, stop, withdrawConsent, preferences, updateRecordingPreferences]);
   return <RecordingContext.Provider value={value}>{children}</RecordingContext.Provider>;
 }
-export function useRecordingSession(): RecordingContextValue {
-  const value = useContext(RecordingContext);
-  if (!value) throw new Error('useRecordingSession must be used inside RecordingProvider.');
-  return value;
-}
