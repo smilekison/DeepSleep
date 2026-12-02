@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRecordingSession } from '@/features/sessions/use-recording-session';
 import { useLocalSearchParams } from 'expo-router';
 import { getCaptureCoverageSummary, getSessionById, type CaptureCoverageSummary, type StoredSession } from '@/services/session-store';
 import { useAppTheme } from '@/theme/use-app-theme';
 import { nativeCapture, type SoundEvent } from '@/platform/audio/native-capture';
 import { exportSessionCsv, exportSessionPdf } from './session-export';
+import { ReportExportPanel, SoundEventList } from './components/report-panels';
+
 
 function formatDuration(seconds: number): string {
   const safe = Math.max(0, Math.floor(seconds));
@@ -151,35 +153,21 @@ export default function ReportScreen() {
             <Metric label="Known gaps" value={formatDuration(coverage?.gapSeconds ?? 0)} colors={colors} />
           </View>
         </View>
-        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <Text style={[styles.cardTitle, { color: colors.text }]}>Export this report</Text>
-          <Text style={[styles.body, { color: colors.muted }]}>Share a PDF summary or CSV data file. Raw audio is never included.</Text>
-          <View style={styles.reviewActions}>
-            <Pressable accessibilityRole="button" disabled={!sessionId || exporting} onPress={() => void exportPdf()} style={[styles.exportButton, { backgroundColor: colors.accent }]}><Text style={styles.exportButtonText}>{exporting ? 'Preparing…' : 'Export PDF'}</Text></Pressable>
-            <Pressable accessibilityRole="button" disabled={!sessionId || exporting} onPress={() => void exportCsv()} style={[styles.exportButton, { borderColor: colors.accent, borderWidth: 1 }]}><Text style={[styles.exportButtonText, { color: colors.accent }]}>Export CSV</Text></Pressable>
-          </View>
-          {exportError ? <Text accessibilityRole="alert" style={styles.error}>{exportError}</Text> : null}
-        </View>
-        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <Text style={[styles.cardTitle, { color: colors.text }]}>On-device sound events</Text>
-          <Text style={[styles.body, { color: colors.muted }]}>YAMNet classifies short audio windows locally using its AudioSet sound categories, including snoring and environmental sounds. Scores are model outputs, not calibrated medical probabilities. Review events with your own context; this is not a sleep-apnoea diagnosis.</Text>
-          {reviewError ? <Text accessibilityRole="alert" style={styles.error}>{reviewError}</Text> : null}
-          {candidates.length === 0 ? (
-            <Text style={[styles.eventEmpty, { color: colors.subtle }]}>No sound events exceeded the configured model thresholds in this saved session.</Text>
-          ) : candidates.map((event) => (
-            <View key={event.id} style={[styles.event, { borderColor: colors.border }]}>
-              <Text style={[styles.eventTitle, { color: colors.text }]}>{event.label} · {Math.round(event.score * 100)}% model score</Text>
-              <Text style={[styles.body, { color: colors.muted }]}>{new Date(event.startedAtUtc).toLocaleTimeString()} – {new Date(event.endedAtUtc).toLocaleTimeString()}</Text>
-              <Text style={[styles.eventMeta, { color: colors.subtle }]}>{(event.durationMs / 1000).toFixed(1)} seconds · {event.reviewState.replace('_', ' ')}</Text>
-              <View style={styles.reviewActions}>
-                <Text onPress={() => void reviewCandidate(event.id, 'confirmed')} accessibilityRole="button" style={[styles.reviewAction, { color: colors.accent }]}>{reviewingId === event.id ? 'Saving…' : event.type === 'snoring_candidate' ? 'Mark as snore' : 'Confirm label'}</Text>
-                <Text onPress={() => void reviewCandidate(event.id, 'dismissed')} accessibilityRole="button" style={[styles.reviewAction, { color: colors.accent }]}>Not this sound</Text>
-                <Text onPress={() => void reviewCandidate(event.id, 'uncertain')} accessibilityRole="button" style={[styles.reviewAction, { color: colors.accent }]}>Unsure</Text>
-              </View>
-            </View>
-          ))}
-          <Text style={[styles.eventMeta, { color: colors.subtle }]}>Model: YAMNet AudioSet {candidates[0]?.detectorVersion ?? 'yamnet-1'}. Results are not a medical diagnosis.</Text>
-        </View>
+        <ReportExportPanel
+          colors={colors}
+          exporting={exporting}
+          error={exportError}
+          disabled={!sessionId}
+          onPdf={() => void exportPdf()}
+          onCsv={() => void exportCsv()}
+        />
+        <SoundEventList
+          events={candidates}
+          colors={colors}
+          reviewingId={reviewingId}
+          error={reviewError}
+          onReview={(eventId, reviewState) => void reviewCandidate(eventId, reviewState)}
+        />
       </ScrollView>
     </SafeAreaView>
   );
@@ -207,13 +195,4 @@ const styles = StyleSheet.create({
   metricValue: { color: '#20372B', fontSize: 16, fontWeight: '700', marginTop: 10 },
   card: { backgroundColor: '#FFFFFF', padding: 20, borderRadius: 18, borderColor: '#E3EAE5', borderWidth: 1, marginTop: 18 },
   cardTitle: { color: '#20372B', fontSize: 17, fontWeight: '700' },
-  error: { color: '#A13E32', fontSize: 12, marginTop: 12 },
-  event: { borderTopWidth: 1, paddingTop: 14, marginTop: 14 },
-  eventTitle: { fontSize: 13, fontWeight: '700' },
-  eventMeta: { fontSize: 11, lineHeight: 17, marginTop: 6 },
-  eventEmpty: { fontSize: 13, marginTop: 16 },
-  reviewActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 16, marginTop: 12 },
-  reviewAction: { fontSize: 12, fontWeight: '700', paddingVertical: 4 },
-  exportButton: { paddingHorizontal: 16, paddingVertical: 12, borderRadius: 12 },
-  exportButtonText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
 });
