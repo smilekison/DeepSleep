@@ -352,6 +352,9 @@ class DeepSleepAudioService : Service() {
     try { recorder?.stop() } catch (_: Throwable) { }
     synchronized(workerMonitor) { workerMonitor.notifyAll() }
     worker?.join(5_000)
+    if (worker?.isAlive != true) {
+      snoreDetector.finish(System.currentTimeMillis())?.let { appendSnoreCandidate(it) }
+    }
     if (worker?.isAlive != true || writeFailure != null) {
       running = false
       persist("interrupted", writeFailure ?: "The audio worker did not reach a safe pause boundary.")
