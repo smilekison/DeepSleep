@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AudioModule } from 'expo-audio';
 import type { ReactNode } from 'react';
 import { loadLatestSession, saveCaptureSegment, saveSessionRecord } from '@/services/session-store';
@@ -6,36 +6,13 @@ import { hasCurrentRecordingConsent, readRecordingConsent, withdrawRecordingCons
 import { loadPreferences } from '@/services/preferences';
 import { nativeCapture } from '@/platform/audio/native-capture';
 import type { CaptureSnapshot } from '@/platform/audio/audio-capture';
+import { RecordingContext, type RecordingContextValue, type RecordingPreferences } from './recording-context';
+import type { RecordingSnapshot, RecordingStatus } from './recording-types';
 
-export type RecordingStatus = 'idle' | 'preparing' | 'recording' | 'paused' | 'interrupted' | 'finalising' | 'completed' | 'failed';
-export interface RecordingSnapshot {
-  status: RecordingStatus;
-  sessionId: string | null;
-  startedAtUtc: string | null;
-  endedAtUtc: string | null;
-  durationSeconds: number;
-  recordingUri: string | null;
-  error: string | null;
-  gapCount: number;
-  lastCommittedAudioAtUtc: string | null;
-}
-export interface RecordingPreferences { maxSessionDurationHours: number; }
-export interface RecordingContextValue {
-  snapshot: RecordingSnapshot;
-  busy: boolean;
-  start: () => Promise<void>;
-  pause: () => Promise<void>;
-  resume: () => Promise<void>;
-  stop: () => Promise<void>;
-  withdrawConsent: () => Promise<void>;
-  preferences: RecordingPreferences;
-  updateRecordingPreferences: (next: RecordingPreferences) => void;
-}
 const initialSnapshot: RecordingSnapshot = {
   status: 'idle', sessionId: null, startedAtUtc: null, endedAtUtc: null,
   durationSeconds: 0, recordingUri: null, error: null, gapCount: 0, lastCommittedAudioAtUtc: null,
 };
-const RecordingContext = createContext<RecordingContextValue | null>(null);
 
 function fromNativeSnapshot(native: CaptureSnapshot, fallback: RecordingSnapshot): RecordingSnapshot {
   return {
