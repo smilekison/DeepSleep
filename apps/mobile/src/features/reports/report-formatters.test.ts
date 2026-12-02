@@ -1,5 +1,18 @@
 import { buildSessionCsv, buildSessionPdfHtml, type SessionReportExportData } from './report-formatters';
 
+const baseEvent = {
+  id: 'event-1',
+  type: 'snoring_candidate' as const,
+  label: 'Snoring "possible"',
+  startedAtUtc: '2026-12-02T23:00:00.000Z',
+  endedAtUtc: '2026-12-02T23:00:04.000Z',
+  durationMs: 4_000,
+  score: 0.7,
+  detector: 'yamnet-audioset',
+  detectorVersion: 'yamnet-1',
+  reviewState: 'unreviewed' as const,
+};
+
 const base: SessionReportExportData = {
   sessionId: 'sleep-1',
   startedAtUtc: '2026-12-02T21:00:00.000Z',
@@ -14,18 +27,7 @@ const base: SessionReportExportData = {
     observedStartUtc: '2026-12-02T21:00:00.000Z',
     observedEndUtc: '2026-12-03T05:00:00.000Z',
   },
-  events: [{
-    id: 'event-1',
-    type: 'snoring_candidate',
-    label: 'Snoring "possible"',
-    startedAtUtc: '2026-12-02T23:00:00.000Z',
-    endedAtUtc: '2026-12-02T23:00:04.000Z',
-    durationMs: 4_000,
-    score: 0.7,
-    detector: 'yamnet-audioset',
-    detectorVersion: 'yamnet-1',
-    reviewState: 'unreviewed',
-  }],
+  events: [baseEvent],
 };
 
 describe('session report formatters', () => {
@@ -43,7 +45,7 @@ describe('session report formatters', () => {
       ...base,
       sessionId: '<night&1>',
       events: [{
-        ...base.events[0],
+        ...baseEvent,
         label: '<img src=x onerror=alert(1)> & "noise"',
       }],
     });
