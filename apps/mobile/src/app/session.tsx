@@ -59,7 +59,7 @@ export default function SessionScreen() {
             <Text style={[styles.savedTitle, { color: colors.text }]}>Recording saved on this device</Text>
             <Text style={[styles.body, { color: colors.muted }]}>Duration: {formatDuration(snapshot.durationSeconds)}</Text>
             <Text style={[styles.path, { color: colors.subtle }]} numberOfLines={3}>{snapshot.recordingUri ?? 'Recording file path unavailable'}</Text>
-            <Text style={[styles.body, { color: colors.muted }]}>Snoring and environmental sound analysis is not yet connected. Encrypted native audio chunks are stored locally; no audio is uploaded.</Text>
+            <Text style={[styles.body, { color: colors.muted }]}>Possible snore-like sound candidates are analysed on this device and shown in your session report. This first-pass heuristic can produce false positives and is not a medical assessment. Encrypted audio stays on this device; no audio is uploaded.</Text>
           </View>
         ) : null}
         <Link href="/report" style={styles.link}>View session report</Link>
