@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRecordingSession } from '@/features/sessions/use-recording-session';
 import { getCaptureCoverageSummary, type CaptureCoverageSummary } from '@/services/session-store';
-import { useAppTheme } from '@/theme/use-app-theme';
+import { useAppTheme } from '@/theme/use-app-theme';\nimport { nativeCapture, type SnoreCandidateEvent } from '@/platform/audio/native-capture';
 
 function formatDuration(seconds: number): string {
   const safe = Math.max(0, Math.floor(seconds));
@@ -16,7 +16,7 @@ export default function ReportScreen() {
   const { snapshot } = useRecordingSession();
   const { colors } = useAppTheme();
   const [coverage, setCoverage] = useState<CaptureCoverageSummary | null>(null);
-  const [coverageError, setCoverageError] = useState<string | null>(null);
+  const [coverageError, setCoverageError] = useState<string | null>(null);\n  const [candidates, setCandidates] = useState<SnoreCandidateEvent[]>([]);
   const sessionId = snapshot.sessionId;
 
   const refreshCoverage = useCallback(async () => {
@@ -28,7 +28,7 @@ export default function ReportScreen() {
       setCoverage(await getCaptureCoverageSummary(sessionId));
       setCoverageError(null);
     } catch (cause) {
-      setCoverageError(cause instanceof Error ? cause.message : 'Capture coverage could not be loaded.');
+      setCoverageError(cause instanceof Error ? cause.message : 'Capture coverage could not be loaded.');\n      setCandidates([]);
     }
   }, [sessionId]);
 
@@ -64,8 +64,18 @@ export default function ReportScreen() {
           </View>
         </View>
         <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <Text style={[styles.cardTitle, { color: colors.text }]}>Snoring and sound events</Text>
-          <Text style={[styles.body, { color: colors.muted }]}>No verified snoring or environmental sound events are available yet. The recording file is not a snoring classification. Event detection will only be shown once an on-device model has been integrated and independently evaluated.</Text>
+          <Text style={[styles.cardTitle, { color: colors.text }]}>Possible snore-like sounds</Text>
+          <Text style={[styles.body, { color: colors.muted }]}>These are local acoustic candidates from a conservative periodic-sound heuristic, not confirmed snoring and not a medical assessment. Fans, engines, speech and other rhythmic sounds can trigger false positives. Review each candidate with your own context.</Text>
+          {candidates.length === 0 ? (
+            <Text style={[styles.eventEmpty, { color: colors.subtle }]}>No candidate segments were detected in the saved session.</Text>
+          ) : candidates.map((event) => (
+            <View key={event.id} style={[styles.event, { borderColor: colors.border }]}>
+              <Text style={[styles.eventTitle, { color: colors.text }]}>Possible snore-like sound · {Math.round(event.confidence * 100)}% heuristic score</Text>
+              <Text style={[styles.body, { color: colors.muted }]}>{new Date(event.startedAtUtc).toLocaleTimeString()} – {new Date(event.endedAtUtc).toLocaleTimeString()}</Text>
+              <Text style={[styles.eventMeta, { color: colors.subtle }]}>{(event.durationMs / 1000).toFixed(1)} seconds · {event.reviewState.replace('_', ' ')}</Text>
+            </View>
+          ))}
+          <Text style={[styles.eventMeta, { color: colors.subtle }]}>Detector: periodic low-frequency heuristic {candidates[0]?.detectorVersion ?? '1.0.0'}. Not a trained ML model.</Text>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -94,5 +104,5 @@ const styles = StyleSheet.create({
   metricValue: { color: '#20372B', fontSize: 16, fontWeight: '700', marginTop: 10 },
   card: { backgroundColor: '#FFFFFF', padding: 20, borderRadius: 18, borderColor: '#E3EAE5', borderWidth: 1, marginTop: 18 },
   cardTitle: { color: '#20372B', fontSize: 17, fontWeight: '700' },
-  error: { color: '#A13E32', fontSize: 12, marginTop: 12 },
+  error: { color: '#A13E32', fontSize: 12, marginTop: 12 },\n  event: { borderTopWidth: 1, paddingTop: 14, marginTop: 14 },\n  eventTitle: { fontSize: 13, fontWeight: '700' },\n  eventMeta: { fontSize: 11, lineHeight: 17, marginTop: 6 },\n  eventEmpty: { fontSize: 13, marginTop: 16 },
 });

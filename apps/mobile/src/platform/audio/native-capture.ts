@@ -1,7 +1,19 @@
 import { Platform } from 'react-native';
 import { requireOptionalNativeModule } from 'expo-modules-core';
 import type { CaptureSnapshot, NativeCapturePort } from './audio-capture';
+export interface SnoreCandidateEvent {
+  id: string;
+  type: 'snore_like_candidate';
+  startedAtUtc: string;
+  endedAtUtc: string;
+  durationMs: number;
+  confidence: number;
+  detector: string;
+  detectorVersion: string;
+  reviewState: 'unreviewed' | 'confirmed' | 'dismissed' | 'uncertain';
+}
 interface NativeCaptureModule {
+  getSnoreCandidates(sessionId: string): Promise<SnoreCandidateEvent[]>;
   getSnapshot(): Promise<CaptureSnapshot>;
   start(sessionId: string, consentVersion: string): Promise<void>;
   pause(): Promise<void>;
@@ -10,8 +22,8 @@ interface NativeCaptureModule {
   deleteSession(sessionId: string): Promise<void>;
 }
 const nativeModule = requireOptionalNativeModule<NativeCaptureModule>('DeepSleepAudio');
-export const nativeCapture: NativeCapturePort = {
-  async getSnapshot() {
+export const nativeCapture: NativeCapturePort & { getSnoreCandidates(sessionId: string): Promise<SnoreCandidateEvent[]> } = {
+  async getSnoreCandidates(sessionId) {\n    if (!nativeModule) return [];\n    return nativeModule.getSnoreCandidates(sessionId);\n  },\n  async getSnapshot() {
     if (!nativeModule) return {
       status: 'unavailable', sessionId: null, startedAtUtc: null,
       lastCommittedAudioAtUtc: null, capturedSeconds: 0, gapCount: 0,

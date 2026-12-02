@@ -45,6 +45,11 @@ class DeepSleepAudioModule : Module() {
         awaitServiceState("completed")
       }
     }
+    AsyncFunction("getSnoreCandidates") { sessionId: String ->
+      val context = appContext.reactContext ?: throw IllegalStateException("React context is unavailable.")
+      DeepSleepAudioService.readSnoreCandidates(context, sessionId)
+    }
+
     AsyncFunction("deleteSession") { sessionId: String ->
       val context = appContext.reactContext ?: throw IllegalStateException("React context is unavailable.")
       val snapshot = DeepSleepAudioService.snapshot(context)

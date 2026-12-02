@@ -44,6 +44,7 @@ class DeepSleepAudioService : Service() {
   private var capturedSeconds = 0L
   private var gapCount = 0
   private var chunkIndex = 0
+  private val snoreDetector = SnoreCandidateDetector()
   private val prefs by lazy { getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
 
   override fun onBind(intent: Intent?): IBinder? = null
@@ -76,6 +77,7 @@ class DeepSleepAudioService : Service() {
     capturedSeconds = 0
     gapCount = 0
     chunkIndex = 0
+    snoreDetector.reset()
     running = true
     paused = false
     stopRequested = false
@@ -158,6 +160,8 @@ class DeepSleepAudioService : Service() {
             continue
           }
           if (count > 0) {
+            val candidates = snoreDetector.accept(readBuffer, count, System.currentTimeMillis())
+            candidates.forEach { appendSnoreCandidate(it) }
             var offset = 0
             while (offset < count) {
               val copy = minOf(count - offset, chunk.size - used)
@@ -230,6 +234,57 @@ class DeepSleepAudioService : Service() {
     persist(if (paused) "paused" else "recording", null)
   }
 
+  private fun appendSnoreCandidate(candidate: SnoreCandidateDetector.Candidate) {
+    val id = sessionId ?: return
+    val directory = File(filesDir, "sleep-audio/$id")
+    if (!directory.exists() && !directory.mkdirs()) throw IllegalStateException("Unable to create the private event directory.")
+    val target = File(directory, "events.json")
+    val events = if (target.exists()) JSONArray(target.readText()) else JSONArray()
+    events.put(JSONObject()
+      .put("id", "candidate-${events.length() + 1}")
+      .put("type", "snore_like_candidate")
+      .put("startedAtUtc", candidate.startedAtUtc)
+      .put("endedAtUtc", candidate.endedAtUtc)
+      .put("durationMs", candidate.durationMs)
+      .put("confidence", candidate.confidence)
+      .put("detector", candidate.detector)
+      .put("detectorVersion", candidate.detectorVersion)
+      .put("reviewState", "unreviewed"))
+    val temporary = File(directory, "events.json.tmp")
+    FileOutputStream(temporary).use { output ->
+      output.write(events.toString().toByteArray(Charsets.UTF_8))
+      output.fd.sync()
+    }
+    if (!temporary.renameTo(target)) throw IllegalStateException("Unable to commit local sound-event metadata.")
+  }
+
+  fun readSnoreCandidates(context: Context, id: String): List<Map<String, Any?>> {
+    require(id.matches(Regex("[A-Za-z0-9_-]{1,80}"))) { "Invalid session identifier." }
+    val directory = File(context.filesDir, "sleep-audio/$id")
+    if (!directory.exists()) return emptyList()
+    val root = File(context.filesDir, "sleep-audio")
+    if (!directory.canonicalPath.startsWith(root.canonicalPath + File.separator)) {
+      throw SecurityException("Refusing to read outside the audio storage directory.")
+    }
+    val file = File(directory, "events.json")
+    if (!file.exists()) return emptyList()
+    val events = JSONArray(file.readText())
+    return (0 until events.length()).map { index ->
+      val event = events.getJSONObject(index)
+      mapOf(
+        "id" to event.optString("id"),
+        "type" to event.optString("type"),
+        "startedAtUtc" to event.optString("startedAtUtc"),
+        "endedAtUtc" to event.optString("endedAtUtc"),
+        "durationMs" to event.optLong("durationMs"),
+        "confidence" to event.optDouble("confidence"),
+        "detector" to event.optString("detector"),
+        "detectorVersion" to event.optString("detectorVersion"),
+        "reviewState" to event.optString("reviewState")
+      )
+    }
+  }
+
   private fun getOrCreateKey(): SecretKey {
     val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
     val alias = "deepsleep.audio.$packageName"
@@ -298,6 +353,7 @@ class DeepSleepAudioService : Service() {
       return
     }
     persist("finalising", null)
+    snoreDetector.finish(System.currentTimeMillis())?.let { appendSnoreCandidate(it) }
     stopRequested = true
     running = false
     paused = false
