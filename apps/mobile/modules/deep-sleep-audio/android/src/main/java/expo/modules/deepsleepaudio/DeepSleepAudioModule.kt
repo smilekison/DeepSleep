@@ -50,6 +50,11 @@ class DeepSleepAudioModule : Module() {
       DeepSleepAudioService.updateSoundEventReview(context, sessionId, eventId, reviewState)
     }
 
+    AsyncFunction("setSnoreResponseEnabled") { enabled: Boolean ->
+      val context = appContext.reactContext ?: throw IllegalStateException("React context is unavailable.")
+      DeepSleepAudioService.setSnoreResponseEnabled(context, enabled)
+    }
+
     AsyncFunction("getSoundEvents") { sessionId: String ->
       val context = appContext.reactContext ?: throw IllegalStateException("React context is unavailable.")
       DeepSleepAudioService.readSoundEvents(context, sessionId)

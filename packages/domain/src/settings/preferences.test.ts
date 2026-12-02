@@ -4,6 +4,7 @@ describe('DeepSleep preferences', () => {
   it('uses privacy-first defaults and manual start', () => {
     expect(DEFAULT_PREFERENCES.rawAudioRetentionDays).toBe(0);
     expect(DEFAULT_PREFERENCES.saveEventClips).toBe(false);
+    expect(DEFAULT_PREFERENCES.snoreResponseEnabled).toBe(false);
     expect(DEFAULT_PREFERENCES.schedule.enabled).toBe(false);
     expect(DEFAULT_PREFERENCES.historyRetentionDays).toBe(7);
     expect(DEFAULT_PREFERENCES.theme).toBe('system');
@@ -20,6 +21,12 @@ describe('DeepSleep preferences', () => {
     expect(preferences.maxSessionDurationHours).toBe(8);
     expect(preferences.rawAudioRetentionDays).toBe(3);
     expect(preferences.clipRetentionDays).toBe(14);
+  });
+
+  it('validates the optional snore response preference', () => {
+    expect(parsePreferences({ ...DEFAULT_PREFERENCES, snoreResponseEnabled: true }).snoreResponseEnabled).toBe(true);
+    expect(() => parsePreferences({ ...DEFAULT_PREFERENCES, snoreResponseEnabled: 'yes' }))
+      .toThrow('Snore response must be enabled or disabled.');
   });
 
   it('rejects unsafe session duration values', () => {

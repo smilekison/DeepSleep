@@ -17,6 +17,7 @@ import { loadPreferences, savePreferences } from '@/services/preferences';
 import { syncLocalNotifications } from '@/services/local-notifications';
 import { useAppTheme } from '@/theme/use-app-theme';
 import { useRecordingSession } from '@/features/sessions/use-recording-session';
+import { nativeCapture } from '@/platform/audio/native-capture';
 import { SettingsChoice, SettingsSection, SettingsTimeField, SettingsToggleRow } from './components/settings-controls';
 
 const retentionOptions = [0, 1, 3, 7, 14, 30] as const;
@@ -35,7 +36,10 @@ export default function SettingsScreen() {
     let active = true;
     void loadPreferences()
       .then((saved) => {
-        if (active) setPreferences(saved);
+        if (active) {
+          setPreferences(saved);
+          void nativeCapture.setSnoreResponseEnabled(saved.snoreResponseEnabled);
+        }
       })
       .catch((error: unknown) => {
         if (active) {
@@ -69,6 +73,7 @@ export default function SettingsScreen() {
     try {
       const saved = await savePreferences(preferences);
       setPreferences(saved);
+      await nativeCapture.setSnoreResponseEnabled(saved.snoreResponseEnabled);
       try {
         await syncLocalNotifications(saved);
         setMessage('Your preferences have been saved on this device.');
@@ -126,6 +131,16 @@ export default function SettingsScreen() {
             </View>
           </> : null}
           <Text style={[styles.footnote, { color: colors.warning }]}>Encrypted audio is stored locally. Automatic retention enforcement and optional event-clip extraction are not yet implemented; these settings are saved but do not delete or trim existing recordings.</Text>
+        </SettingsSection>
+
+        <SettingsSection title="Snore response" description="Optional sound response, generated on-device without downloading music files.">
+          <SettingsToggleRow
+            title="Play gentle ambient sound"
+            description="After two consecutive snoring windows are detected, play a slow ambient chord pad for up to 20 seconds. Off by default."
+            value={preferences.snoreResponseEnabled}
+            onChange={(value) => setPreferences((current) => ({ ...current, snoreResponseEnabled: value }))}
+          />
+          <Text style={[styles.footnote, { color: colors.muted }]}>This is an experimental sound cue, not a treatment for snoring. Playback may affect microphone analysis and does not guarantee that snoring will stop.</Text>
         </SettingsSection>
 
         <SettingsSection title="Local notifications" description="Reminders are private, local notifications. They never contain detected sound labels.">

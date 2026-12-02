@@ -22,6 +22,7 @@ interface NativeCaptureModule {
   resume(): Promise<void>;
   stop(): Promise<void>;
   deleteSession(sessionId: string): Promise<void>;
+  setSnoreResponseEnabled(enabled: boolean): Promise<void>;
 }
 const nativeModule = requireOptionalNativeModule<NativeCaptureModule>('DeepSleepAudio');
 export const nativeCapture: NativeCapturePort & {
@@ -64,6 +65,10 @@ export const nativeCapture: NativeCapturePort & {
   async deleteSession(sessionId) {
     if (!nativeModule) return;
     await nativeModule.deleteSession(sessionId);
+  },
+  async setSnoreResponseEnabled(enabled) {
+    if (!nativeModule) return;
+    await nativeModule.setSnoreResponseEnabled(enabled);
   },
   subscribe() { return () => undefined; },
 };

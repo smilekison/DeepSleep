@@ -47,6 +47,8 @@ class DeepSleepAudioService : Service() {
   private var gapCount = 0
   private var chunkIndex = 0
   private var soundDetector: YamnetSoundEventDetector? = null
+  private var ambientPlayer: GentleAmbientPlayer? = null
+  private var lastSnoreResponseAtMs = 0L
   private val prefs by lazy { getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
 
   override fun onBind(intent: Intent?): IBinder? = null
@@ -90,7 +92,7 @@ class DeepSleepAudioService : Service() {
     try {
       startAsForeground()
       try {
-        soundDetector = YamnetSoundEventDetector(this)
+        soundDetector = YamnetSoundEventDetector(this) { handleValidatedSnore() }
         prefs.edit().putString("detectionStatus", "ready").putString("detectionReason", null).apply()
       } catch (modelError: Throwable) {
         soundDetector = null
@@ -252,6 +254,23 @@ class DeepSleepAudioService : Service() {
     persist(if (paused) "paused" else "recording", null)
   }
 
+  /**
+   * Play a short, locally synthesised ambient cue only after YAMNet confirms
+   * two consecutive snoring windows. Playback is opt-in and rate-limited.
+   */
+  private fun handleValidatedSnore() {
+    if (!prefs.getBoolean(SNORE_RESPONSE_ENABLED, false)) return
+    if (ambientPlayer?.isPlaying == true) return
+    val now = System.currentTimeMillis()
+    if (now - lastSnoreResponseAtMs < RESPONSE_COOLDOWN_MS) return
+    try {
+      val player = ambientPlayer ?: GentleAmbientPlayer().also { ambientPlayer = it }
+      if (player.play(RESPONSE_DURATION_MS)) lastSnoreResponseAtMs = now
+    } catch (error: Throwable) {
+      Log.e(LOG_TAG, "Unable to play the optional ambient snore response.", error)
+    }
+  }
+
   private fun detectSoundEvents(buffer: ByteArray, length: Int) {
     val detector = soundDetector ?: return
     try {
@@ -404,6 +423,7 @@ class DeepSleepAudioService : Service() {
     }
     soundDetector?.close()
     soundDetector = null
+    ambientPlayer?.stop()
     stopForeground(STOP_FOREGROUND_REMOVE)
     stopSelf()
   }
@@ -430,6 +450,8 @@ class DeepSleepAudioService : Service() {
     }
     soundDetector?.close()
     soundDetector = null
+    ambientPlayer?.close()
+    ambientPlayer = null
     super.onDestroy()
   }
 
@@ -442,6 +464,9 @@ class DeepSleepAudioService : Service() {
     const val EXTRA_CONSENT_VERSION = "consentVersion"
     private const val PREFS = "deepsleep_native_capture"
     private const val LOG_TAG = "DeepSleepAudio"
+    private const val SNORE_RESPONSE_ENABLED = "snoreResponseEnabled"
+    private const val RESPONSE_DURATION_MS = 20_000L
+    private const val RESPONSE_COOLDOWN_MS = 10 * 60 * 1000L
     private const val NOTIFICATION_ID = 7301
     private const val SAMPLE_RATE = 16_000
     private const val CHANNEL = AudioFormat.CHANNEL_IN_MONO
@@ -449,6 +474,13 @@ class DeepSleepAudioService : Service() {
     private const val READ_BYTES = 8_192
     private const val CHUNK_BYTES = SAMPLE_RATE * 2 * 10
     private val MAGIC = byteArrayOf(0x44, 0x53, 0x41, 0x31)
+
+    fun setSnoreResponseEnabled(context: Context, enabled: Boolean) {
+      context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        .edit()
+        .putBoolean(SNORE_RESPONSE_ENABLED, enabled)
+        .apply()
+    }
 
     fun updateSoundEventReview(context: Context, id: String, eventId: String, reviewState: String): List<Map<String, Any?>> {
       require(id.matches(Regex("[A-Za-z0-9_-]{1,80}"))) { "Invalid session identifier." }

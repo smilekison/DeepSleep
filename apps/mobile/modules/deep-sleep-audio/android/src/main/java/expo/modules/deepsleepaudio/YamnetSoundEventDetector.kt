@@ -14,7 +14,7 @@ import java.time.Instant
  * prebuild time and inference runs locally in the Android capture worker.
  * Scores are model outputs, not calibrated medical probabilities.
  */
-internal class YamnetSoundEventDetector(context: Context) : AutoCloseable {
+internal class YamnetSoundEventDetector(context: Context, private val onValidatedSnore: () -> Unit = {}) : AutoCloseable {
   data class Event(
     val id: String,
     val type: String,
@@ -35,6 +35,7 @@ internal class YamnetSoundEventDetector(context: Context) : AutoCloseable {
     var frames: Int,
     var scoreTotal: Double,
     var missingFrames: Int = 0,
+    var responseTriggered: Boolean = false,
   )
 
   private val classifier = AudioClassifier.createFromOptions(
@@ -108,6 +109,10 @@ internal class YamnetSoundEventDetector(context: Context) : AutoCloseable {
         active.frames += 1
         active.scoreTotal += score
         active.missingFrames = 0
+        if (active.type == "snoring_candidate" && active.frames >= MIN_SNORE_FRAMES && !active.responseTriggered) {
+          active.responseTriggered = true
+          onValidatedSnore()
+        }
       } else {
         active.missingFrames += 1
         if (active.missingFrames >= MAX_MISSING_FRAMES) closeEvent(key)?.let(completed::add)

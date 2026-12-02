@@ -20,6 +20,8 @@ export interface DeepSleepPreferences {
   /** 0 means process-only; the source audio is not retained after inference. */
   readonly rawAudioRetentionDays: 0 | 1 | 3 | 7 | 14 | 30;
   readonly saveEventClips: boolean;
+  /** Play a short, low-volume ambient cue after validated snoring; off by default. */
+  readonly snoreResponseEnabled: boolean;
   readonly clipRetentionDays: 1 | 3 | 7 | 14 | 30;
   readonly historyRetentionDays: 7;
   readonly schedule: SessionSchedulePreferences;
@@ -32,6 +34,7 @@ export const DEFAULT_PREFERENCES: DeepSleepPreferences = Object.freeze({
   maxSessionDurationHours: 10,
   rawAudioRetentionDays: 0,
   saveEventClips: false,
+  snoreResponseEnabled: false,
   clipRetentionDays: 7,
   historyRetentionDays: 7,
   schedule: Object.freeze({ enabled: false, startTime: '22:00', days: Object.freeze([1, 2, 3, 4, 5, 6, 7]) }),
@@ -80,6 +83,7 @@ export function parsePreferences(value: unknown): DeepSleepPreferences {
   const maxSessionDurationHours = value.maxSessionDurationHours ?? DEFAULT_PREFERENCES.maxSessionDurationHours;
   const rawAudioRetentionDays = value.rawAudioRetentionDays ?? DEFAULT_PREFERENCES.rawAudioRetentionDays;
   const saveEventClips = value.saveEventClips ?? DEFAULT_PREFERENCES.saveEventClips;
+  const snoreResponseEnabled = value.snoreResponseEnabled ?? DEFAULT_PREFERENCES.snoreResponseEnabled;
   const clipRetentionDays = value.clipRetentionDays ?? DEFAULT_PREFERENCES.clipRetentionDays;
 
   if (!Number.isInteger(maxSessionDurationHours) || (maxSessionDurationHours as number) < 1 || (maxSessionDurationHours as number) > 12) {
@@ -90,6 +94,9 @@ export function parsePreferences(value: unknown): DeepSleepPreferences {
   }
   if (typeof saveEventClips !== 'boolean') {
     throw new InvalidPreferencesError('saveEventClips', 'Clip saving must be enabled or disabled.');
+  }
+  if (typeof snoreResponseEnabled !== 'boolean') {
+    throw new InvalidPreferencesError('snoreResponseEnabled', 'Snore response must be enabled or disabled.');
   }
   if (!isClipRetention(clipRetentionDays)) {
     throw new InvalidPreferencesError('clipRetentionDays', 'Clip retention must be 1, 3, 7, 14 or 30 days.');
@@ -131,6 +138,7 @@ export function parsePreferences(value: unknown): DeepSleepPreferences {
     maxSessionDurationHours: maxSessionDurationHours as number,
     rawAudioRetentionDays,
     saveEventClips,
+    snoreResponseEnabled,
     clipRetentionDays,
     historyRetentionDays: 7,
     schedule: Object.freeze({
