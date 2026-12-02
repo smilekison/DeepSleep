@@ -353,13 +353,15 @@ class DeepSleepAudioService : Service() {
       return
     }
     persist("finalising", null)
-    snoreDetector.finish(System.currentTimeMillis())?.let { appendSnoreCandidate(it) }
     stopRequested = true
     running = false
     paused = false
     synchronized(workerMonitor) { workerMonitor.notifyAll() }
     try { recorder?.stop() } catch (_: Throwable) { }
     worker?.join(10_000)
+    if (worker?.isAlive != true) {
+      snoreDetector.finish(System.currentTimeMillis())?.let { appendSnoreCandidate(it) }
+    }
     if (writeFailure != null) {
       persist("failed", writeFailure)
     } else if (worker?.isAlive == true) {
