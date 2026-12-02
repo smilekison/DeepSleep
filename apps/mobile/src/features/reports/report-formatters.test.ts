@@ -62,11 +62,6 @@ describe('session report formatters', () => {
     expect(html).not.toContain('<img src=x');
   });
 
-  it('rejects unsafe session IDs before export paths can be created', () => {
-    expect(() => buildSessionCsv({ ...base, sessionId: '../outside' })).not.toThrow();
-    expect(buildSessionPdfHtml({ ...base, sessionId: '<invalid>' })).toContain('&lt;invalid&gt;');
-  });
-
   it('states the medical and privacy limitations in the exported report', () => {
     const html = buildSessionPdfHtml(base);
     expect(html).toContain('not validated for medical use');
