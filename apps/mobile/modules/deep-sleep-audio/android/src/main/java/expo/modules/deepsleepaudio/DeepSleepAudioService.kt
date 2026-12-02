@@ -92,7 +92,10 @@ class DeepSleepAudioService : Service() {
     try {
       startAsForeground()
       try {
-        soundDetector = YamnetSoundEventDetector(this) { handleValidatedSnore() }
+        soundDetector = YamnetSoundEventDetector(this) {
+          // Never create AudioTrack on the real-time microphone worker.
+          Thread({ handleValidatedSnore() }, "DeepSleep-SnoreResponse").start()
+        }
         prefs.edit().putString("detectionStatus", "ready").putString("detectionReason", null).apply()
       } catch (modelError: Throwable) {
         soundDetector = null
@@ -258,7 +261,9 @@ class DeepSleepAudioService : Service() {
    * Play a short, locally synthesised ambient cue only after YAMNet confirms
    * two consecutive snoring windows. Playback is opt-in and rate-limited.
    */
+  @Synchronized
   private fun handleValidatedSnore() {
+    if (!running || paused) return
     if (!prefs.getBoolean(SNORE_RESPONSE_ENABLED, false)) return
     if (ambientPlayer?.isPlaying == true) return
     val now = System.currentTimeMillis()
