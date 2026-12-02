@@ -157,9 +157,9 @@ internal class YamnetSoundEventDetector(context: Context) : AutoCloseable {
     private const val MIN_ENVIRONMENT_FRAMES = 1
     private val ENVIRONMENTAL_LABELS = setOf(
       "Speech", "Conversation", "Music", "Dog", "Bark", "Cat", "Door", "Doorbell",
-      "Alarm", "Siren", "Rain", "Wind", "Thunder", "Vehicle", "Car", "Traffic",
-      "Footsteps", "Cough", "Wheeze", "Breathing", "Gasp", "Snort", "Baby cry",
-      "Knock", "Glass", "Fire", "Water", "Applause", "Laughter", "Crying"
+      "Alarm", "Siren", "Rain", "Wind", "Thunder", "Vehicle", "Car", "Traffic noise, roadway noise",
+      "Walk, footsteps", "Cough", "Wheeze", "Breathing", "Gasp", "Snort", "Baby cry, infant cry",
+      "Knock", "Glass", "Fire", "Water", "Applause", "Laughter", "Crying, sobbing"
     )
   }
 }
