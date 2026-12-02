@@ -22,10 +22,7 @@ export function useSessionReport(sessionId: string | null, historicalSessionId?:
 
   useEffect(() => {
     let active = true;
-    setStoredSession(null);
-    setCoverageError(null);
     if (!historicalSessionId) {
-      setStoredSession(null);
       return () => { active = false; };
     }
     void getSessionById(historicalSessionId).then((record) => {
@@ -60,7 +57,11 @@ export function useSessionReport(sessionId: string | null, historicalSessionId?:
     }
   }, [sessionId]);
 
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    let active = true;
+    const task = Promise.resolve().then(() => { if (active) return refresh(); });
+    return () => { active = false; void task; };
+  }, [refresh]);
 
   const reviewEvent = useCallback(async (eventId: string, reviewState: 'confirmed' | 'dismissed' | 'uncertain') => {
     if (!sessionId || reviewingId) return;
