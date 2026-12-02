@@ -1,13 +1,11 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
   SafeAreaView,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { Link } from 'expo-router';
@@ -19,6 +17,7 @@ import { loadPreferences, savePreferences } from '@/services/preferences';
 import { syncLocalNotifications } from '@/services/local-notifications';
 import { useAppTheme } from '@/theme/use-app-theme';
 import { useRecordingSession } from '@/features/sessions/recording-provider';
+import { SettingsChoice, SettingsSection, SettingsTimeField, SettingsToggleRow } from './components/settings-controls';
 
 const retentionOptions = [0, 1, 3, 7, 14, 30] as const;
 const clipRetentionOptions = [1, 3, 7, 14, 30] as const;
@@ -100,7 +99,7 @@ export default function SettingsScreen() {
         <Text style={[styles.title, { color: colors.text }]}>Privacy & settings</Text>
         <Text style={styles.body}>These preferences are stored locally on this device. No account or analytics are used.</Text>
 
-        <Section title="Recording preferences" description="Maximum duration is enforced during recording. Retention and optional event-clip preferences are saved but not automatically enforced yet.">
+        <SettingsSection title="Recording preferences" description="Maximum duration is enforced during recording. Retention and optional event-clip preferences are saved but not automatically enforced yet.">
           <View style={styles.row}>
             <View style={styles.flex}>
               <Text style={[styles.rowTitle, { color: colors.text }]}>Maximum session duration</Text>
@@ -116,28 +115,28 @@ export default function SettingsScreen() {
           <Text style={styles.rowTitle}>Raw audio retention</Text>
           <Text style={styles.helper}>Choose your intended retention period. Until automatic cleanup is implemented, remove old sessions manually from History.</Text>
           <View style={styles.chips}>
-            {retentionOptions.map((days) => <Choice key={days} selected={preferences.rawAudioRetentionDays === days} label={days === 0 ? 'Process only' : `${days} days`} onPress={() => setPreferences((current) => ({ ...current, rawAudioRetentionDays: days }))} />)}
+            {retentionOptions.map((days) => <SettingsChoice key={days} selected={preferences.rawAudioRetentionDays === days} label={days === 0 ? 'Process only' : `${days} days`} onPress={() => setPreferences((current) => ({ ...current, rawAudioRetentionDays: days }))} />)}
           </View>
           <View style={styles.separator} />
-          <ToggleRow title="Save event clips" description="Off by default. Optional audio-clip extraction is not available in this version." value={preferences.saveEventClips} onChange={(value) => setPreferences((current) => ({ ...current, saveEventClips: value }))} />
+          <SettingsToggleRow title="Save event clips" description="Off by default. Optional audio-clip extraction is not available in this version." value={preferences.saveEventClips} onChange={(value) => setPreferences((current) => ({ ...current, saveEventClips: value }))} />
           {preferences.saveEventClips ? <>
             <Text style={[styles.rowTitle, styles.topSpace]}>Saved clip retention</Text>
             <View style={styles.chips}>
-              {clipRetentionOptions.map((days) => <Choice key={days} selected={preferences.clipRetentionDays === days} label={`${days} days`} onPress={() => setPreferences((current) => ({ ...current, clipRetentionDays: days }))} />)}
+              {clipRetentionOptions.map((days) => <SettingsChoice key={days} selected={preferences.clipRetentionDays === days} label={`${days} days`} onPress={() => setPreferences((current) => ({ ...current, clipRetentionDays: days }))} />)}
             </View>
           </> : null}
           <Text style={[styles.footnote, { color: colors.warning }]}>Encrypted audio is stored locally. Automatic retention enforcement and optional event-clip extraction are not yet implemented; these settings are saved but do not delete or trim existing recordings.</Text>
-        </Section>
+        </SettingsSection>
 
-        <Section title="Local notifications" description="Reminders are private, local notifications. They never contain detected sound labels.">
-          <ToggleRow title="Session reminder" description="A gentle daily reminder to start a session." value={preferences.notifications.sessionReminderEnabled} onChange={(value) => updateNotifications({ sessionReminderEnabled: value })} />
-          {preferences.notifications.sessionReminderEnabled ? <TimeField label="Reminder time" value={preferences.notifications.sessionReminderTime} onChange={(value) => updateNotifications({ sessionReminderTime: value })} /> : null}
+        <SettingsSection title="Local notifications" description="Reminders are private, local notifications. They never contain detected sound labels.">
+          <SettingsToggleRow title="Session reminder" description="A gentle daily reminder to start a session." value={preferences.notifications.sessionReminderEnabled} onChange={(value) => updateNotifications({ sessionReminderEnabled: value })} />
+          {preferences.notifications.sessionReminderEnabled ? <SettingsTimeField label="Reminder time" value={preferences.notifications.sessionReminderTime} onChange={(value) => updateNotifications({ sessionReminderTime: value })} /> : null}
           <View style={styles.separator} />
-          <ToggleRow title="Morning summary reminder" description="A reminder to open DeepSleep and review your night." value={preferences.notifications.morningSummaryEnabled} onChange={(value) => updateNotifications({ morningSummaryEnabled: value })} />
-          {preferences.notifications.morningSummaryEnabled ? <TimeField label="Summary time" value={preferences.notifications.morningSummaryTime} onChange={(value) => updateNotifications({ morningSummaryTime: value })} /> : null}
-        </Section>
+          <SettingsToggleRow title="Morning summary reminder" description="A reminder to open DeepSleep and review your night." value={preferences.notifications.morningSummaryEnabled} onChange={(value) => updateNotifications({ morningSummaryEnabled: value })} />
+          {preferences.notifications.morningSummaryEnabled ? <SettingsTimeField label="Summary time" value={preferences.notifications.morningSummaryTime} onChange={(value) => updateNotifications({ morningSummaryTime: value })} /> : null}
+        </SettingsSection>
 
-        <Section title="Open-source notices" description="The on-device sound classifier and its category labels use third-party open-source components.">
+        <SettingsSection title="Open-source notices" description="The on-device sound classifier and its category labels use third-party open-source components.">
           <Text style={[styles.rowTitle, { color: colors.text }]}>YAMNet audio-event classifier</Text>
           <Text style={styles.helper}>Google MediaPipe Tasks Audio · model distributed under Apache License 2.0. Inference runs on this device; the model is included in the Android app.</Text>
           <View style={styles.separator} />
@@ -145,9 +144,9 @@ export default function SettingsScreen() {
           <Text style={styles.helper}>AudioSet class names are attributed to Google and licensed under Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0).</Text>
           <Link href="https://research.google.com/audioset/" style={[styles.link, { color: colors.accent }]}>View AudioSet and label ontology</Link>
           <Link href="https://creativecommons.org/licenses/by-sa/4.0/" style={[styles.link, { color: colors.accent }]}>View CC BY-SA 4.0 licence</Link>
-        </Section>
+        </SettingsSection>
 
-        <Section title="Appearance & history" description="The initial experience follows your device settings.">
+        <SettingsSection title="Appearance & history" description="The initial experience follows your device settings.">
           <View style={styles.row}>
             <View style={styles.flex}><Text style={styles.rowTitle}>Appearance</Text><Text style={styles.helper}>Automatic light / dark mode</Text></View>
             <Text style={[styles.value, { color: colors.accent }]}>System</Text>
@@ -162,7 +161,7 @@ export default function SettingsScreen() {
             <View style={styles.flex}><Text style={styles.rowTitle}>Language</Text><Text style={styles.helper}>More languages can be added later</Text></View>
             <Text style={styles.value}>English</Text>
           </View>
-        </Section>
+        </SettingsSection>
 
         {message ? <Text accessibilityRole="alert" style={[styles.message, messageIsError && styles.error]}>{message}</Text> : null}
         <Pressable accessibilityRole="button" disabled={saving} onPress={() => void save()} style={[styles.saveButton, saving && styles.disabled]}>
@@ -181,38 +180,6 @@ export default function SettingsScreen() {
       </ScrollView>
     </SafeAreaView>
   );
-}
-
-function Section({ title, description, children }: { title: string; description: string; children: ReactNode }) {
-  const { colors } = useAppTheme();
-  return <View style={[styles.section, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-    <Text style={[styles.sectionTitle, { color: colors.text }]}>{title}</Text>
-    <Text style={styles.helper}>{description}</Text>
-    <View style={styles.sectionContent}>{children}</View>
-  </View>;
-}
-
-function ToggleRow({ title, description, value, onChange }: { title: string; description: string; value: boolean; onChange: (value: boolean) => void }) {
-  const { colors } = useAppTheme();
-  return <View style={styles.row}>
-    <View style={styles.flex}><Text style={styles.rowTitle}>{title}</Text><Text style={styles.helper}>{description}</Text></View>
-    <Switch accessibilityLabel={title} value={value} onValueChange={onChange} trackColor={{ false: '#D9E1DC', true: '#91B6A2' }} thumbColor={value ? '#245A48' : '#FFFFFF'} />
-  </View>;
-}
-
-function TimeField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
-  const { colors } = useAppTheme();
-  return <View style={styles.timeRow}>
-    <Text style={styles.helper}>{label} (24-hour)</Text>
-    <TextInput accessibilityLabel={label} value={value} onChangeText={onChange} keyboardType="numbers-and-punctuation" maxLength={5} placeholder="07:00" style={[styles.timeInput, { backgroundColor: colors.input, borderColor: colors.border, color: colors.text }]} />
-  </View>;
-}
-
-function Choice({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
-  const { colors } = useAppTheme();
-  return <Pressable accessibilityRole="button" accessibilityState={{ selected }} onPress={onPress} style={[styles.choice, { borderColor: colors.border }, selected && { backgroundColor: colors.accentSoft, borderColor: colors.accent }]}>
-    <Text style={[styles.choiceText, { color: selected ? colors.accent : colors.muted }]}>{label}</Text>
-  </Pressable>;
 }
 
 const styles = StyleSheet.create({
