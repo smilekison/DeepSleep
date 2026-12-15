@@ -23,3 +23,8 @@ android/build/
 android/app/build/
 .DS_Store
 *.tsbuildinfo
+
+# Generated or tooling files that must not be committed
+apps/web/next-env.d.ts
+package-lock.json
+skills-lock.json
