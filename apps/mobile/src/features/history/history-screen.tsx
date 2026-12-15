@@ -143,7 +143,7 @@ const styles = StyleSheet.create({
   meta: { fontSize: 13, marginTop: 8 },
   status: { fontSize: 11, fontWeight: '700', letterSpacing: 1 },
   error: { color: '#A13E32', marginTop: 18 },
-  link: { fontSize: 14, fontWeight: '700', marginTop: 20, color: '#245A48' },
+  link: { fontSize: 14, fontWeight: '700', marginTop: 20, color: '#2F3C7E' },
   deleteButton: { borderWidth: 1, borderColor: '#D9A59B', borderRadius: 12, padding: 12, alignItems: 'center', marginTop: 14 },
   deleteText: { color: '#A13E32', fontWeight: '700', fontSize: 12 },
   disabled: { opacity: 0.5 },

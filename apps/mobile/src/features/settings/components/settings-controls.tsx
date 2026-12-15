@@ -23,12 +23,12 @@ export function SettingsToggleRow({ title, description, value, onChange }: {
   return (
     <View style={styles.row}>
       <View style={styles.flex}>
-        <Text style={[styles.rowTitle, { color: '#2C4438' }]}>{title}</Text>
+        <Text style={[styles.rowTitle, { color: '#141B34' }]}>{title}</Text>
         <Text style={styles.helper}>{description}</Text>
       </View>
       <Switch accessibilityLabel={title} value={value} onValueChange={onChange}
-        trackColor={{ false: '#D9E1DC', true: '#91B6A2' }}
-        thumbColor={value ? '#245A48' : '#FFFFFF'} />
+        trackColor={{ false: '#D5D8E6', true: '#9AA3D6' }}
+        thumbColor={value ? '#2F3C7E' : '#FFFFFF'} />
     </View>
   );
 }
@@ -70,7 +70,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 },
   flex: { flex: 1 },
   rowTitle: { fontSize: 13, fontWeight: '700' },
-  helper: { fontSize: 11, lineHeight: 17, marginTop: 4, color: '#84918A' },
+  helper: { fontSize: 11, lineHeight: 17, marginTop: 4, color: '#6F7792' },
   timeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 },
   timeInput: { minWidth: 76, borderWidth: 1, borderRadius: 9, paddingHorizontal: 10, paddingVertical: 7, textAlign: 'center', fontSize: 13 },
   choice: { borderRadius: 10, borderWidth: 1, paddingHorizontal: 10, paddingVertical: 8 },

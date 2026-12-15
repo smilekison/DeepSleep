@@ -1,1 +1,1 @@
-export { useAppTheme } from './use-app-theme';
+export { useAppTheme, fonts } from './use-app-theme';
