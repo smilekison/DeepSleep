@@ -70,7 +70,9 @@
       ],
       "blockedPermissions": [
         "android.permission.READ_MEDIA_AUDIO"
-      ]
+      ],
+      "package": "com.smilekisan.deepsleep",
+      "versionCode": 1
     },
     "extra": {
       "router": {}
