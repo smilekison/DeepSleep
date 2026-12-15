@@ -1,31 +1,39 @@
-import { useColorScheme } from 'react-native';
+import { Platform, useColorScheme } from 'react-native';
 
+// A bedside-lamp palette: ink-indigo night, a single warm lamp accent in dark mode.
 const light = {
-  background: '#F5F7F6',
+  background: '#F2F3F8',
   surface: '#FFFFFF',
-  text: '#172A22',
-  muted: '#6E7E75',
-  subtle: '#87958D',
-  border: '#E3EAE5',
-  accent: '#245A48',
-  accentSoft: '#EAF3ED',
-  warning: '#936D2E',
-  danger: '#A13E32',
+  text: '#141B34',
+  muted: '#565E7A',
+  subtle: '#6F7792',
+  border: '#DDE0EC',
+  accent: '#2F3C7E',
+  accentSoft: '#E6E9F6',
+  onAccent: '#FFFFFF',
+  warning: '#8A5A12',
+  danger: '#A3362B',
   input: '#FFFFFF',
 };
 
 const dark = {
-  background: '#101A15',
-  surface: '#192720',
-  text: '#EEF4F0',
-  muted: '#B2C0B8',
-  subtle: '#8FA197',
-  border: '#304238',
-  accent: '#8BC5A5',
-  accentSoft: '#263D30',
-  warning: '#E3BD78',
-  danger: '#F09A8E',
-  input: '#142119',
+  background: '#0F1428',
+  surface: '#181F3B',
+  text: '#EEF0FA',
+  muted: '#AEB5D0',
+  subtle: '#8F97B6',
+  border: '#2B3458',
+  accent: '#F2B66D',
+  accentSoft: '#2A2F52',
+  onAccent: '#1A1305',
+  warning: '#F2C46F',
+  danger: '#F29B8F',
+  input: '#131A33',
+};
+
+/** System faces only (no font download). The serif gives headlines and the clock a calm, bookish voice. */
+export const fonts = {
+  display: Platform.select({ ios: 'Georgia', android: 'serif', default: 'serif' }),
 };
 
 export function useAppTheme() {

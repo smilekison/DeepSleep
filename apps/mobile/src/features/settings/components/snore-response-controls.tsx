@@ -142,7 +142,7 @@ const styles = StyleSheet.create({
   label: { fontSize: 13, fontWeight: '700' },
   gap: { marginTop: 16 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 10 },
-  helper: { color: '#84918A', fontSize: 11, lineHeight: 17, marginTop: 6 },
+  helper: { color: '#6F7792', fontSize: 11, lineHeight: 17, marginTop: 6 },
   test: { borderWidth: 1, borderRadius: 12, padding: 12, alignItems: 'center', marginTop: 18 },
   testText: { fontSize: 13, fontWeight: '700' },
   disabled: { opacity: 0.5 },

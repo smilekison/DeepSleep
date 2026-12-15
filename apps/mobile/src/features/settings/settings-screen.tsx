@@ -106,7 +106,7 @@ export default function SettingsScreen() {
   if (loading) {
     return (
       <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}>
-        <View style={[styles.loading, { backgroundColor: colors.background }]}><ActivityIndicator color="#245A48" /><Text style={[styles.body, { color: colors.muted }]}>Loading your settings…</Text></View>
+        <View style={[styles.loading, { backgroundColor: colors.background }]}><ActivityIndicator color="#2F3C7E" /><Text style={[styles.body, { color: colors.muted }]}>Loading your settings…</Text></View>
       </SafeAreaView>
     );
   }
@@ -219,32 +219,32 @@ export default function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#F5F7F6' },
+  safe: { flex: 1, backgroundColor: '#F2F3F8' },
   content: { padding: 22, paddingTop: 42, paddingBottom: 48 },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 },
-  eyebrow: { color: '#5A7B6A', fontSize: 11, fontWeight: '700', letterSpacing: 2 },
-  title: { color: '#172A22', fontSize: 32, fontWeight: '700', marginTop: 12 },
-  body: { color: '#6E7E75', fontSize: 13, lineHeight: 21, marginTop: 8 },
+  eyebrow: { color: '#565E7A', fontSize: 11, fontWeight: '700', letterSpacing: 2 },
+  title: { color: '#141B34', fontSize: 32, fontWeight: '700', marginTop: 12 },
+  body: { color: '#565E7A', fontSize: 13, lineHeight: 21, marginTop: 8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 },
   flex: { flex: 1 },
-  rowTitle: { color: '#2C4438', fontSize: 13, fontWeight: '700' },
-  helper: { color: '#84918A', fontSize: 11, lineHeight: 17, marginTop: 4 },
-  value: { color: '#245A48', fontSize: 13, fontWeight: '700' },
+  rowTitle: { color: '#141B34', fontSize: 13, fontWeight: '700' },
+  helper: { color: '#6F7792', fontSize: 11, lineHeight: 17, marginTop: 4 },
+  value: { color: '#2F3C7E', fontSize: 13, fontWeight: '700' },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  stepButton: { width: 32, height: 32, borderRadius: 10, backgroundColor: '#EDF4EF', alignItems: 'center', justifyContent: 'center' },
-  stepText: { color: '#245A48', fontSize: 20, fontWeight: '600' },
-  stepValue: { color: '#20372B', fontSize: 15, fontWeight: '700', minWidth: 25, textAlign: 'center' },
-  separator: { height: 1, backgroundColor: '#EDF1EE', marginVertical: 13 },
+  stepButton: { width: 32, height: 32, borderRadius: 10, backgroundColor: '#E6E9F6', alignItems: 'center', justifyContent: 'center' },
+  stepText: { color: '#2F3C7E', fontSize: 20, fontWeight: '600' },
+  stepValue: { color: '#141B34', fontSize: 15, fontWeight: '700', minWidth: 25, textAlign: 'center' },
+  separator: { height: 1, backgroundColor: '#DDE0EC', marginVertical: 13 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 10 },
   topSpace: { marginTop: 14 },
   footnote: { color: '#9A7A42', fontSize: 10, lineHeight: 16, marginTop: 14 },
-  message: { color: '#245A48', fontSize: 12, lineHeight: 18, marginTop: 18 },
+  message: { color: '#2F3C7E', fontSize: 12, lineHeight: 18, marginTop: 18 },
   error: { color: '#A13E32' },
-  saveButton: { backgroundColor: '#245A48', alignItems: 'center', padding: 15, borderRadius: 13, marginTop: 20 },
+  saveButton: { backgroundColor: '#2F3C7E', alignItems: 'center', padding: 15, borderRadius: 13, marginTop: 20 },
   disabled: { opacity: 0.5 },
   saveText: { color: '#FFFFFF', fontWeight: '700', fontSize: 14 },
-  link: { color: '#245A48', fontSize: 13, fontWeight: '700', marginTop: 20 },
+  link: { color: '#2F3C7E', fontSize: 13, fontWeight: '700', marginTop: 20 },
   withdrawButton: { borderWidth: 1, borderColor: '#D9A39B', borderRadius: 12, padding: 13, marginTop: 16, alignItems: 'center' },
   withdrawText: { color: '#A13E32', fontSize: 12, fontWeight: '700', textAlign: 'center' },
-  note: { color: '#87958D', fontSize: 10, lineHeight: 16, marginTop: 14 },
+  note: { color: '#6F7792', fontSize: 10, lineHeight: 16, marginTop: 14 },
 });
