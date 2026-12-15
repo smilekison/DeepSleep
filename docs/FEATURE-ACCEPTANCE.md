@@ -19,7 +19,7 @@ Missing for acceptance: Swift compiles; runs on an iPhone; background capture; i
 Android Kotlin was not modified. Required before merge: CI APK build; then device checks from `DEVICE-TESTING-PLAN.md`.
 
 ## Open items
-- **A-1** Android persists encrypted audio even when retention is "process only".
-- **A-2** Android gate port, vibration, timeline entries.
+- **A-1** ~~Android persists encrypted audio even when retention is "process only".~~ Fixed in source (unverified on device).
+- **A-2** ~~Android gate port, vibration, timeline entries.~~ Implemented in source (unverified: needs CI compile and handset test, including vibration with the screen locked).
 - **U-1** Settings UI for response mode/tuning and a capability-gated test button.
 - **I-1** Decide `.measurement` audio-session mode from device data.

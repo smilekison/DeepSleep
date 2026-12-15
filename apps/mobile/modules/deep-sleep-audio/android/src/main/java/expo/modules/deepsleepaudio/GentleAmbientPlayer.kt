@@ -20,7 +20,7 @@ internal class GentleAmbientPlayer : AutoCloseable {
   private var audioTrack: AudioTrack? = null
 
   @Synchronized
-  fun play(durationMs: Long): Boolean {
+  fun play(durationMs: Long, intensity: Double = 0.3): Boolean {
     if (isPlaying) return false
     val bufferBytes = AudioTrack.getMinBufferSize(
       SAMPLE_RATE,
@@ -51,11 +51,12 @@ internal class GentleAmbientPlayer : AutoCloseable {
       track.release()
       "Unable to initialise ambient audio playback."
     }
-    track.setVolume(OUTPUT_VOLUME)
+    // intensity 0.3 reproduces the original fixed volume (0.18); the cue stays deliberately quiet.
+    track.setVolume((OUTPUT_VOLUME * (intensity / 0.3)).toFloat().coerceIn(0.02f, 0.6f))
     audioTrack = track
     stopRequested = false
     isPlaying = true
-    playbackThread = Thread({ render(track, durationMs.coerceIn(5_000L, 30_000L)) }, "DeepSleep-Ambient")
+    playbackThread = Thread({ render(track, durationMs.coerceIn(5_000L, 120_000L)) }, "DeepSleep-Ambient")
       .also { it.start() }
     return true
   }

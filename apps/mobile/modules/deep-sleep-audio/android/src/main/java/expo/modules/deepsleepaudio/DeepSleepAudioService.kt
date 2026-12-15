@@ -20,6 +20,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.security.KeyStore
 import java.time.Instant
+import java.time.LocalTime
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -47,8 +48,13 @@ class DeepSleepAudioService : Service() {
   private var gapCount = 0
   private var chunkIndex = 0
   private var soundDetector: YamnetSoundEventDetector? = null
-  private var ambientPlayer: GentleAmbientPlayer? = null
-  private var lastSnoreResponseAtMs = 0L
+  private val actuator by lazy { SnoreResponseActuator(this) }
+  private val gateLock = Any()
+  private val eventsLock = Any()
+  private var responseGate: SnoreResponseGate? = null
+  private var responseSettings = SnoreResponseSettings.DEFAULTS
+  private var saveAudio = false
+  private var responseSequence = 0
   private val prefs by lazy { getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
 
   override fun onBind(intent: Intent?): IBinder? = null
@@ -83,6 +89,13 @@ class DeepSleepAudioService : Service() {
     chunkIndex = 0
     soundDetector?.close()
     soundDetector = null
+    // Read once per session so a mid-night settings change cannot alter retention or the gate half-way.
+    saveAudio = prefs.getBoolean(SAVE_AUDIO, false)
+    responseSettings = loadResponseSettings(prefs.getString(RESPONSE_SETTINGS, null))
+    synchronized(gateLock) {
+      responseGate = SnoreResponseGate(responseSettings, prefs.getBoolean(SNORE_RESPONSE_ENABLED, false))
+    }
+    responseSequence = 0
     running = true
     paused = false
     stopRequested = false
@@ -92,10 +105,7 @@ class DeepSleepAudioService : Service() {
     try {
       startAsForeground()
       try {
-        soundDetector = YamnetSoundEventDetector(this) {
-          // Never create AudioTrack on the real-time microphone worker.
-          Thread({ handleValidatedSnore() }, "DeepSleep-SnoreResponse").start()
-        }
+        soundDetector = YamnetSoundEventDetector(this) { endMs, snoreScore -> onClassifiedWindow(endMs, snoreScore) }
         prefs.edit().putString("detectionStatus", "ready").putString("detectionReason", null).apply()
       } catch (modelError: Throwable) {
         soundDetector = null
@@ -223,6 +233,16 @@ class DeepSleepAudioService : Service() {
   private fun writeEncryptedChunk(buffer: ByteArray, length: Int) {
     val id = sessionId ?: return
     require(length in 1..CHUNK_BYTES) { "Audio chunk size is outside the permitted range." }
+    if (!saveAudio) {
+      // Process-only mode: PCM was classified and is discarded; only coverage metadata advances.
+      val committedAtUtc = Instant.now().toString()
+      capturedSeconds += length.toLong() / (SAMPLE_RATE * 2L)
+      firstChunkCommittedAtUtc = firstChunkCommittedAtUtc ?: committedAtUtc
+      chunkIndex += 1
+      prefs.edit().putString("lastCommittedAudioAtUtc", committedAtUtc).apply()
+      persist(if (paused) "paused" else "recording", null)
+      return
+    }
     require(id.matches(Regex("[A-Za-z0-9_-]{1,80}"))) { "Invalid session identifier." }
     val directory = File(filesDir, "sleep-audio/$id")
     if (!directory.exists() && !directory.mkdirs()) throw IllegalStateException("Unable to create the private audio directory.")
@@ -257,22 +277,38 @@ class DeepSleepAudioService : Service() {
     persist(if (paused) "paused" else "recording", null)
   }
 
-  /**
-   * Play a short, locally synthesised ambient cue only after YAMNet confirms
-   * two consecutive snoring windows. Playback is opt-in and rate-limited.
-   */
-  @Synchronized
-  private fun handleValidatedSnore() {
-    if (!running || paused) return
-    if (!prefs.getBoolean(SNORE_RESPONSE_ENABLED, false)) return
-    if (ambientPlayer?.isPlaying == true) return
-    val now = System.currentTimeMillis()
-    if (now - lastSnoreResponseAtMs < RESPONSE_COOLDOWN_MS) return
+  /** Runs on the capture worker once per classified window: gate only, never any I/O or playback. */
+  private fun onClassifiedWindow(endMs: Long, snoreScore: Double) {
+    val now = LocalTime.now()
+    val reason = synchronized(gateLock) {
+      responseGate?.observe(endMs, snoreScore, running && !paused, now.hour * 60 + now.minute)
+    }
+    if (reason == SnoreResponseReason.RESPOND) {
+      val settings = responseSettings
+      // Never create AudioTrack or touch the vibrator on the real-time microphone worker.
+      Thread({ performResponse(settings, endMs, snoreScore) }, "DeepSleep-SnoreResponse").start()
+    }
+  }
+
+  /** Starts the configured cue and records what actually happened on the session timeline. */
+  private fun performResponse(settings: SnoreResponseSettings, atMs: Long, score: Double) {
+    // A stop or pause may have raced with this thread; honour it before making any noise.
+    val outcome = actuator.start(settings) { running && !paused } ?: return
+    recordResponse(atMs, if (outcome.anyStarted) "started" else "skipped", outcome.detail, settings.mode, score)
+  }
+
+  private fun recordResponse(atMs: Long, phase: String, detail: String, mode: SnoreResponseMode, score: Double) {
+    val id = sessionId ?: return
+    val at = Instant.ofEpochMilli(atMs).toString()
+    val sequence = synchronized(eventsLock) { ++responseSequence }
     try {
-      val player = ambientPlayer ?: GentleAmbientPlayer().also { ambientPlayer = it }
-      if (player.play(RESPONSE_DURATION_MS)) lastSnoreResponseAtMs = now
+      appendTimelineEntry(id, JSONObject()
+        .put("id", "response-$sequence").put("type", "snore_response").put("label", "${mode.wire}:$phase")
+        .put("startedAtUtc", at).put("endedAtUtc", at).put("durationMs", 0).put("score", score)
+        .put("detector", "deepsleep-response").put("detectorVersion", "1")
+        .put("reviewState", "unreviewed").put("detail", detail))
     } catch (error: Throwable) {
-      Log.e(LOG_TAG, "Unable to play the optional ambient snore response.", error)
+      Log.e(LOG_TAG, "Unable to record the snore response on the timeline.", error)
     }
   }
 
@@ -304,11 +340,7 @@ class DeepSleepAudioService : Service() {
 
   private fun appendSoundEvent(candidate: YamnetSoundEventDetector.Event) {
     val id = sessionId ?: return
-    val directory = File(filesDir, "sleep-audio/$id")
-    if (!directory.exists() && !directory.mkdirs()) throw IllegalStateException("Unable to create the private event directory.")
-    val target = File(directory, "events.json")
-    val events = if (target.exists()) JSONArray(target.readText()) else JSONArray()
-    events.put(JSONObject()
+    appendTimelineEntry(id, JSONObject()
       .put("id", candidate.id)
       .put("type", candidate.type)
       .put("label", candidate.label)
@@ -319,6 +351,15 @@ class DeepSleepAudioService : Service() {
       .put("detector", candidate.detector)
       .put("detectorVersion", candidate.detectorVersion)
       .put("reviewState", "unreviewed"))
+  }
+
+  /** Detected events (capture worker) and response entries (response thread) share one file. */
+  private fun appendTimelineEntry(id: String, entry: JSONObject) = synchronized(eventsLock) {
+    val directory = File(filesDir, "sleep-audio/$id")
+    if (!directory.exists() && !directory.mkdirs()) throw IllegalStateException("Unable to create the private event directory.")
+    val target = File(directory, "events.json")
+    val events = if (target.exists()) JSONArray(target.readText()) else JSONArray()
+    events.put(entry)
     val temporary = File(directory, "events.json.tmp")
     FileOutputStream(temporary).use { output ->
       output.write(events.toString().toByteArray(Charsets.UTF_8))
@@ -359,7 +400,8 @@ class DeepSleepAudioService : Service() {
   private fun pauseCapture() {
     if (!running || paused) return
     paused = true
-    ambientPlayer?.stop()
+    actuator.stop()
+    synchronized(gateLock) { responseGate?.resetConfirmation() }
     try { recorder?.stop() } catch (_: Throwable) { }
     val deadline = System.currentTimeMillis() + 5_000L
     synchronized(workerMonitor) {
@@ -386,6 +428,7 @@ class DeepSleepAudioService : Service() {
       val audio = recorder ?: throw IllegalStateException("The microphone recorder is unavailable.")
       // Restart AudioRecord before waking the parked worker so it cannot read
       // from a stopped recorder during the pause/resume hand-off.
+      synchronized(gateLock) { responseGate?.resetConfirmation() }
       audio.startRecording()
       synchronized(workerMonitor) {
         paused = false
@@ -413,7 +456,7 @@ class DeepSleepAudioService : Service() {
     stopRequested = true
     running = false
     paused = false
-    ambientPlayer?.stop()
+    actuator.stop()
     synchronized(workerMonitor) { workerMonitor.notifyAll() }
     try { recorder?.stop() } catch (_: Throwable) { }
     worker?.join(10_000)
@@ -430,7 +473,7 @@ class DeepSleepAudioService : Service() {
     }
     soundDetector?.close()
     soundDetector = null
-    ambientPlayer?.stop()
+    actuator.stop()
     stopForeground(STOP_FOREGROUND_REMOVE)
     stopSelf()
   }
@@ -457,8 +500,7 @@ class DeepSleepAudioService : Service() {
     }
     soundDetector?.close()
     soundDetector = null
-    ambientPlayer?.close()
-    ambientPlayer = null
+    actuator.close()
     super.onDestroy()
   }
 
@@ -472,8 +514,8 @@ class DeepSleepAudioService : Service() {
     private const val PREFS = "deepsleep_native_capture"
     private const val LOG_TAG = "DeepSleepAudio"
     private const val SNORE_RESPONSE_ENABLED = "snoreResponseEnabled"
-    private const val RESPONSE_DURATION_MS = 20_000L
-    private const val RESPONSE_COOLDOWN_MS = 10 * 60 * 1000L
+    private const val SAVE_AUDIO = "saveAudio"
+    private const val RESPONSE_SETTINGS = "snoreResponseSettings"
     private const val NOTIFICATION_ID = 7301
     private const val SAMPLE_RATE = 16_000
     private const val CHANNEL = AudioFormat.CHANNEL_IN_MONO
@@ -487,6 +529,24 @@ class DeepSleepAudioService : Service() {
         .edit()
         .putBoolean(SNORE_RESPONSE_ENABLED, enabled)
         .apply()
+    }
+
+    fun setAudioRetention(context: Context, enabled: Boolean) {
+      context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(SAVE_AUDIO, enabled).apply()
+    }
+
+    /** Validates before storing so a bad payload can never reach an overnight session. */
+    internal fun storeResponseSettings(context: Context, json: String) {
+      val parsed = SnoreResponseSettings.fromJson(JSONObject(json))
+      context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(RESPONSE_SETTINGS, json).apply()
+      Log.i(LOG_TAG, "Snore response settings updated (mode=${parsed.mode.wire}).")
+    }
+
+    internal fun loadResponseSettings(json: String?): SnoreResponseSettings = try {
+      if (json == null) SnoreResponseSettings.DEFAULTS else SnoreResponseSettings.fromJson(JSONObject(json))
+    } catch (error: Throwable) {
+      Log.e(LOG_TAG, "Stored snore response settings are invalid; using defaults.", error)
+      SnoreResponseSettings.DEFAULTS
     }
 
     fun updateSoundEventReview(context: Context, id: String, eventId: String, reviewState: String): List<Map<String, Any?>> {
@@ -543,7 +603,8 @@ class DeepSleepAudioService : Service() {
           "score" to event.optDouble("score"),
           "detector" to event.optString("detector"),
           "detectorVersion" to event.optString("detectorVersion"),
-          "reviewState" to event.optString("reviewState")
+          "reviewState" to event.optString("reviewState"),
+          "detail" to event.optString("detail").ifEmpty { null }
         )
       }
     }

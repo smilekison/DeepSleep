@@ -71,7 +71,7 @@ export const nativeCapture: NativeCapturePort & {
         detection: nativeModule ? 'ready' : 'unavailable',
         detectionReason: nativeModule ? null : 'Native audio capture is not installed in this build.',
         vibrationSupported: false,
-        vibrationReason: 'Vibration response is not implemented on this platform build yet.',
+        vibrationReason: 'This build does not expose response capabilities.',
         vibrationWhileBackgrounded: false,
         ambientResponse: Boolean(nativeModule),
         backgroundMonitoring: nativeModule ? 'requires_device_validation' : 'unsupported',
@@ -83,7 +83,6 @@ export const nativeCapture: NativeCapturePort & {
     await nativeModule?.setAudioRetention?.(enabled);
   },
   async setSnoreResponseSettings(settings) {
-    // Android reads only the on/off switch until its gate port lands; do not pretend otherwise.
     if (!nativeModule?.setSnoreResponseSettings) return;
     await nativeModule.setSnoreResponseSettings(JSON.stringify(settings));
   },

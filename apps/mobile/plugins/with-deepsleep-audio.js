@@ -50,6 +50,12 @@ module.exports = function withDeepSleepAudio(config) {
     };
     if (existing) Object.assign(existing.$, service.$);
     else application.service.push(service);
+
+    // Normal (install-time) permission used by the optional vibration snore response.
+    manifest['uses-permission'] = manifest['uses-permission'] ?? [];
+    if (!manifest['uses-permission'].some((item) => item.$?.['android:name'] === 'android.permission.VIBRATE')) {
+      manifest['uses-permission'].push({ $: { 'android:name': 'android.permission.VIBRATE' } });
+    }
     return mod;
   });
 

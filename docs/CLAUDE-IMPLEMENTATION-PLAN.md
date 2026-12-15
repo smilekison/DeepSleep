@@ -12,8 +12,8 @@ Governing document: `CLAUDE.md`. Status values are honest: **Implemented** means
 
 ### Findings that need decisions or follow-up
 
-1. **Android always writes encrypted audio chunks**, regardless of `rawAudioRetentionDays` (default `0` = "process only"). `CLAUDE.md` rule: avoid saving audio unless enabled. The iOS module follows the rule (chunks only when `setAudioRetention(true)`); Android parity is open item **A-1**. It is not changed in this phase to avoid an unverified Android regression.
-2. Android response behaviour is hard-coded (ambient only, two windows, 10-minute cooldown, 20 s) and is not recorded on the session timeline. Open item **A-2**: port `SnoreResponseGate` to Kotlin using the shared vectors, add haptics.
+1. **Android always writes encrypted audio chunks**, regardless of `rawAudioRetentionDays` (default `0` = "process only"). `CLAUDE.md` rule: avoid saving audio unless enabled. The iOS module follows the rule (chunks only when `setAudioRetention(true)`); Android parity (item **A-1**) is now **implemented in source** (P0.5): chunks are written only when `setAudioRetention(true)`; otherwise PCM is classified and discarded while coverage metadata still advances. Behaviour change for Android users: no encrypted audio is kept unless retention is enabled. Unverified on a device.
+2. Android response behaviour is hard-coded (ambient only, two windows, 10-minute cooldown, 20 s) and is not recorded on the session timeline. Item **A-2** is now implemented in source (P0.5): Kotlin `SnoreResponseGate` checked against the shared vectors, vibration, and `snore_response` timeline entries. The default minimum score is now 0.35 per window (was 0.25 event threshold + 2 frames), as defined by the shared defaults.
 3. The Android `getSnapshot` trusts persisted prefs; process death is reported by the service `onDestroy` only. iOS handles it with a process token.
 4. No formatter run on existing files; `format:check` status on `main` was not verified in this audit.
 
@@ -25,7 +25,7 @@ Governing document: `CLAUDE.md`. Status values are honest: **Implemented** means
 | P0.2 | iOS native module (capture, YAMNet via TFLite, encrypted store, response player, lifecycle) | Implemented, **not compiled or run** (no macOS here) |
 | P0.3 | iOS build configuration (bundle id, EAS profiles, plugin, CI) | Implemented, CI job unverified until it runs |
 | P0.4 | Adapter capabilities, response settings sync, timeline entries | Implemented, TypeScript typechecked |
-| P0.5 | Android: gate port, haptics, retention parity (A-1, A-2) | **Next** |
+| P0.5 | Android: gate port, haptics, retention parity (A-1, A-2), capabilities, response test, sync-before-start | Implemented in source; **not compiled** (no JDK/Android SDK in the authoring environment). CI runs `:deep-sleep-audio:testDebugUnitTest` plus the APK build; treat as unverified until that run is green and a handset is tested |
 | P0.6 | Settings UI for response mode/tuning + test button | Next (needs both native sides, or capability-gated) |
 | P0.7 | Physical-device validation (iPhone and Android) | Blocked on devices and an Apple Developer account |
 | P1 | Dashboard, timeline, history, morning report, analytics | Not started (basic report and history exist) |

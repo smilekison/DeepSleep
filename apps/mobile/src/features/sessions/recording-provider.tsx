@@ -4,6 +4,7 @@ import { loadLatestSession, saveCaptureSegment, saveSessionRecord } from '@/serv
 import { hasCurrentRecordingConsent, readRecordingConsent, withdrawRecordingConsent } from '@/services/recording-consent';
 import { loadPreferences } from '@/services/preferences';
 import { nativeCapture } from '@/platform/audio/native-capture';
+import { syncNativeResponse } from '@/services/native-response-sync';
 import type { CaptureSnapshot } from '@/platform/audio/audio-capture';
 import { ensureMicrophonePermission, hasMicrophonePermission } from '@/platform/permissions/microphone';
 import { RecordingContext, type RecordingContextValue, type RecordingPreferences } from './recording-context';
@@ -118,6 +119,8 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
       const consent = await readRecordingConsent();
       if (!consent?.granted || !consent.consentVersion) throw new Error('Current recording consent could not be verified.');
       await saveSessionRecord({ ...preparing, recordingUri: null });
+      // Native retention and response behaviour must match the saved choices, not a stale native copy.
+      await syncNativeResponse(await loadPreferences());
       await nativeCapture.start(preparing.sessionId!, consent.consentVersion);
       const native = await nativeCapture.getSnapshot();
       if (native.status !== 'recording' || native.sessionId !== preparing.sessionId) throw new Error(native.reason ?? 'Native recorder did not confirm an active session.');

@@ -13,7 +13,7 @@ Legend: **E** existing and implemented (not re-verified on hardware by this audi
 | Interruption handling (calls, alarms) | I | Implemented, V | Android: read-error only |
 | Recovery after process death | I | Implemented (process token), V | |
 | On-device snore detection (YAMNet) | E | Implemented, V | Same model both platforms |
-| Confidence threshold, consecutive windows, cooldown, max per session, quiet hours | I (hard-coded subset) | Implemented via shared gate | Android port = item A-2 |
+| Confidence threshold, consecutive windows, cooldown, max per session, quiet hours | I (hard-coded subset) | Implemented via shared gate | Android port implemented in source (A-2), CI/device verification pending |
 | Detection quality / audio coverage per event | M | I (`coverage` per event) | |
 | Response: soft ambient sound | E | Implemented, V | |
 | Response: vibration | M | I, V (foreground only; background **not claimed**) | CoreHaptics is not relied on while backgrounded |

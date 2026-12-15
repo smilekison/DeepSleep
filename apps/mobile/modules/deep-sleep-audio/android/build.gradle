@@ -20,3 +20,8 @@ dependencies {
   // runtime fixes released after the 1.1.x line used by the first APKs.
   implementation 'com.google.mediapipe:tasks-audio:1.1.1'
 }
+
+dependencies {
+  testImplementation 'junit:junit:4.13.2'
+  testImplementation 'org.json:json:20240303'
+}
