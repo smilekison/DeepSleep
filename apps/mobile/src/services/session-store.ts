@@ -222,6 +222,20 @@ export async function listRecentSessions(days = 7): Promise<StoredSession[]> {
   );
 }
 
+/** Finished sessions (any age) that may still hold encrypted audio; the caller applies the retention rule. */
+export async function listFinishedSessions(limit = 500): Promise<StoredSession[]> {
+  const db = await database();
+  return db.getAllAsync<StoredSession>(
+    `SELECT id, status, started_at_utc AS startedAtUtc,
+      ended_at_utc AS endedAtUtc, duration_seconds AS durationSeconds,
+      recording_uri AS recordingUri, updated_at_utc AS updatedAtUtc
+     FROM sleep_sessions
+     WHERE status IN ('completed', 'failed', 'interrupted')
+     ORDER BY updated_at_utc ASC LIMIT ?`,
+    Math.max(1, Math.min(2000, Math.floor(limit))),
+  );
+}
+
 /** Coverage summary for a session's observed capture segments. */
 export interface CaptureCoverageSummary {
   sessionId: string;

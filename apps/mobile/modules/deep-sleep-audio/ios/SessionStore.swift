@@ -141,6 +141,19 @@ final class SessionStore {
     return !FileManager.default.fileExists(atPath: url.path)
   }
 
+  /// Removes only encrypted audio (chunks, manifest) and keeps the event timeline.
+  /// Returns false if any audio file remained.
+  func deleteSessionAudio(_ sessionId: String) throws -> Bool {
+    let url = try directory(for: sessionId)
+    guard FileManager.default.fileExists(atPath: url.path) else { return true }
+    let names = try FileManager.default.contentsOfDirectory(atPath: url.path)
+    for name in names where name.hasPrefix("chunk-") || name == "manifest.json" || name == "manifest.json.tmp" {
+      try FileManager.default.removeItem(at: url.appendingPathComponent(name))
+    }
+    let remaining = try FileManager.default.contentsOfDirectory(atPath: url.path)
+    return !remaining.contains { $0.hasPrefix("chunk-") || $0 == "manifest.json" }
+  }
+
   // MARK: JSON helpers
 
   private func readJSONArray(_ url: URL) throws -> [[String: Any]] {

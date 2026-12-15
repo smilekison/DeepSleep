@@ -52,6 +52,7 @@ interface NativeCaptureModule {
   resume(): Promise<void>;
   stop(): Promise<void>;
   deleteSession(sessionId: string): Promise<void>;
+  deleteSessionAudio?(sessionId: string): Promise<void>;
   setSnoreResponseEnabled(enabled: boolean): Promise<void>;
 }
 const nativeModule = requireOptionalNativeModule<NativeCaptureModule>('DeepSleepAudio');
@@ -60,6 +61,8 @@ export const nativeCapture: NativeCapturePort & {
   updateSoundEventReview(sessionId: string, eventId: string, reviewState: 'confirmed' | 'dismissed' | 'uncertain'): Promise<SoundEvent[]>;
   setSnoreResponseEnabled(enabled: boolean): Promise<void>;
   getCapabilities(): Promise<NativeCapabilities>;
+  /** Delete only a finished session's encrypted audio, keeping its event timeline. */
+  deleteSessionAudio(sessionId: string): Promise<void>;
   setAudioRetention(enabled: boolean): Promise<void>;
   setSnoreResponseSettings(settings: unknown): Promise<void>;
   testSnoreResponse(settings?: unknown): Promise<ResponseTestResult>;
@@ -128,6 +131,12 @@ export const nativeCapture: NativeCapturePort & {
   async deleteSession(sessionId) {
     if (!nativeModule) return;
     await nativeModule.deleteSession(sessionId);
+  },
+  async deleteSessionAudio(sessionId) {
+    if (!nativeModule) return;
+    // An older native build without this function must fail loudly, not report a false success.
+    if (!nativeModule.deleteSessionAudio) throw new Error('This build cannot delete audio without deleting events.');
+    await nativeModule.deleteSessionAudio(sessionId);
   },
   async setSnoreResponseEnabled(enabled) {
     if (!nativeModule) return;

@@ -86,6 +86,7 @@ export default function SettingsScreen() {
       const saved = await savePreferences({ ...preferences, snoreResponse: { ...preferences.snoreResponse, mode } });
       setPreferences(saved);
       await syncNativeResponse(saved);
+      void enforceAudioRetention(saved).catch(() => undefined);
       try {
         await syncLocalNotifications(saved);
         setMessage('Your preferences have been saved on this device.');
@@ -116,7 +117,7 @@ export default function SettingsScreen() {
         <Text style={[styles.title, { color: colors.text }]}>Privacy & settings</Text>
         <Text style={styles.body}>These preferences are stored locally on this device. No account or analytics are used.</Text>
 
-        <SettingsSection title="Recording preferences" description="Maximum duration is enforced during recording. Retention and optional event-clip preferences are saved but not automatically enforced yet.">
+        <SettingsSection title="Recording preferences" description="Maximum duration is enforced during recording. Raw-audio retention is enforced when the app opens and when you save; optional event clips are not available yet.">
           <View style={styles.row}>
             <View style={styles.flex}>
               <Text style={[styles.rowTitle, { color: colors.text }]}>Maximum session duration</Text>
@@ -130,7 +131,7 @@ export default function SettingsScreen() {
           </View>
           <View style={[styles.separator, { backgroundColor: colors.border }]} />
           <Text style={styles.rowTitle}>Raw audio retention</Text>
-          <Text style={styles.helper}>Choose your intended retention period. Until automatic cleanup is implemented, remove old sessions manually from History.</Text>
+          <Text style={styles.helper}>Encrypted audio older than this is deleted automatically (events and reports are kept). Process only keeps no audio.</Text>
           <View style={styles.chips}>
             {retentionOptions.map((days) => <SettingsChoice key={days} selected={preferences.rawAudioRetentionDays === days} label={days === 0 ? 'Process only' : `${days} days`} onPress={() => setPreferences((current) => ({ ...current, rawAudioRetentionDays: days }))} />)}
           </View>
@@ -142,7 +143,7 @@ export default function SettingsScreen() {
               {clipRetentionOptions.map((days) => <SettingsChoice key={days} selected={preferences.clipRetentionDays === days} label={`${days} days`} onPress={() => setPreferences((current) => ({ ...current, clipRetentionDays: days }))} />)}
             </View>
           </> : null}
-          <Text style={[styles.footnote, { color: colors.warning }]}>Encrypted audio is stored locally. Automatic retention enforcement and optional event-clip extraction are not yet implemented; these settings are saved but do not delete or trim existing recordings.</Text>
+          <Text style={[styles.footnote, { color: colors.warning }]}>Encrypted audio is stored locally only. Cleanup runs while the app is open, so audio may remain briefly after its period ends.</Text>
         </SettingsSection>
 
         <SettingsSection title="Snore response" description="Optional sound response, generated on-device without downloading music files.">

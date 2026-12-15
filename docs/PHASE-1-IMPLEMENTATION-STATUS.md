@@ -35,7 +35,7 @@
 - Native service state is stored separately from SQLite; crash/reboot recovery and reconciling incomplete manifests after abrupt process death are still required.
 - Audio chunk integrity verification, authenticated manifest format, storage quota/low-space handling, key rotation and robust atomic replacement/recovery remain outstanding.
 - Session deletion removes the native directory, but secure overwrite is not promised and file-system flash storage cannot guarantee physical erasure.
-- Raw-audio retention preferences are not yet enforced by a scheduled cleanup worker.
+- Raw-audio retention is enforced on app launch and settings save (`audio-retention.ts`, native `deleteSessionAudio` on Android and iOS, events kept). There is no OS-scheduled background worker, so expiry is not guaranteed while the app stays closed. Native deletion is unverified on devices.
 - The JS-configured maximum session duration is not yet an OS-owned background deadline.
 - Native event/status notifications are not wired; the app reads snapshots at transitions and startup.
 - Android capture is not implemented on iOS. iOS must fail closed until its AVAudioEngine/AVAudioSession adapter exists.

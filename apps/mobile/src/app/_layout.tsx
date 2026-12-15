@@ -1,10 +1,18 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useAppTheme } from '@/theme/use-app-theme';
+import { useEffect } from 'react';
+import { loadPreferences } from '@/services/preferences';
+import { enforceAudioRetention } from '@/services/audio-retention';
 import { RecordingProvider } from '@/features/sessions/recording-provider';
 
 export default function RootLayout() {
   const { isDark, colors } = useAppTheme();
+
+  // Enforce raw-audio retention once per app launch; failures are retried next launch.
+  useEffect(() => {
+    void loadPreferences().then((saved) => enforceAudioRetention(saved)).catch(() => undefined);
+  }, []);
 
   return (
     <RecordingProvider>
