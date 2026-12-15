@@ -7,8 +7,12 @@ describe('Phase 1 progress catalogue', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it('does not mark unavailable snoring inference as complete', () => {
-    expect(phaseOneFeatures.find((feature) => feature.id === 'snoring-model')?.status).toBe('not-started');
+  it('does not mark unvalidated snoring inference as complete', () => {
+    expect(phaseOneFeatures.find((feature) => feature.id === 'snoring-model')?.status).not.toBe('complete');
+  });
+
+  it('never claims iOS capture is complete before a physical-device test', () => {
+    expect(phaseOneFeatures.find((feature) => feature.id === 'ios-capture')?.status).not.toBe('complete');
   });
 
   it('calculates progress from complete statuses only', () => {
