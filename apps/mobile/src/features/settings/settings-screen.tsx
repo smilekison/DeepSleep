@@ -18,6 +18,9 @@ import { syncLocalNotifications } from '@/services/local-notifications';
 import { useAppTheme } from '@/theme/use-app-theme';
 import { useRecordingSession } from '@/features/sessions/use-recording-session';
 import { syncNativeResponse } from '@/services/native-response-sync';
+import { nativeCapture, type NativeCapabilities } from '@/platform/audio/native-capture';
+import { SnoreResponseControls } from './components/snore-response-controls';
+import { effectiveMode, modeOptions } from './snore-response-options';
 import { SettingsChoice, SettingsSection, SettingsTimeField, SettingsToggleRow } from './components/settings-controls';
 
 const retentionOptions = [0, 1, 3, 7, 14, 30] as const;
@@ -27,6 +30,7 @@ export default function SettingsScreen() {
   const { colors } = useAppTheme();
   const { updateRecordingPreferences, withdrawConsent } = useRecordingSession();
   const [preferences, setPreferences] = useState<DeepSleepPreferences>(DEFAULT_PREFERENCES);
+  const [capabilities, setCapabilities] = useState<NativeCapabilities | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -56,6 +60,12 @@ export default function SettingsScreen() {
   }, []);
 
   useEffect(() => {
+    let active = true;
+    void nativeCapture.getCapabilities().then((value) => { if (active) setCapabilities(value); }).catch(() => undefined);
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
     if (!loading) updateRecordingPreferences({ maxSessionDurationHours: preferences.maxSessionDurationHours });
   }, [loading, preferences.maxSessionDurationHours, updateRecordingPreferences]);
 
@@ -71,7 +81,9 @@ export default function SettingsScreen() {
     setMessage(null);
     setMessageIsError(false);
     try {
-      const saved = await savePreferences(preferences);
+      // Never persist a response type this device cannot deliver (e.g. vibration without a vibrator).
+      const mode = effectiveMode(preferences.snoreResponse, modeOptions(capabilities));
+      const saved = await savePreferences({ ...preferences, snoreResponse: { ...preferences.snoreResponse, mode } });
       setPreferences(saved);
       await syncNativeResponse(saved);
       try {
@@ -136,10 +148,17 @@ export default function SettingsScreen() {
         <SettingsSection title="Snore response" description="Optional sound response, generated on-device without downloading music files.">
           <SettingsToggleRow
             title="Play gentle ambient sound"
-            description="After two consecutive snoring windows are detected, play a slow ambient chord pad for up to 20 seconds. Off by default."
+            description="When snoring is detected, respond with the cue chosen below. Off by default; nothing plays unless this is on."
             value={preferences.snoreResponseEnabled}
             onChange={(value) => setPreferences((current) => ({ ...current, snoreResponseEnabled: value }))}
           />
+          {preferences.snoreResponseEnabled ? (
+            <SnoreResponseControls
+              settings={preferences.snoreResponse}
+              capabilities={capabilities}
+              onChange={(snoreResponse) => setPreferences((current) => ({ ...current, snoreResponse }))}
+            />
+          ) : null}
           <Text style={[styles.footnote, { color: colors.muted }]}>This is an experimental sound cue, not a treatment for snoring. Playback may affect microphone analysis and does not guarantee that snoring will stop.</Text>
         </SettingsSection>
 
