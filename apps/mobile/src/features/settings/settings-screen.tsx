@@ -18,6 +18,7 @@ import { syncLocalNotifications } from '@/services/local-notifications';
 import { useAppTheme } from '@/theme/use-app-theme';
 import { useRecordingSession } from '@/features/sessions/use-recording-session';
 import { syncNativeResponse } from '@/services/native-response-sync';
+import { enforceAudioRetention } from '@/services/audio-retention';
 import { nativeCapture, type NativeCapabilities } from '@/platform/audio/native-capture';
 import { SnoreResponseControls } from './components/snore-response-controls';
 import { effectiveMode, modeOptions } from './snore-response-options';

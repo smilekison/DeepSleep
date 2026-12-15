@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import type { SnoreResponseSettings } from '@deepsleep/domain';
+import { formatMinuteOfDay, parseClockTime, type SnoreResponseSettings } from '@deepsleep/domain';
 import { nativeCapture, type NativeCapabilities } from '@/platform/audio/native-capture';
 import { useAppTheme } from '@/theme/use-app-theme';
 import {
@@ -12,7 +12,7 @@ import {
   modeOptions,
   sensitivityOptions,
 } from '../snore-response-options';
-import { SettingsChoice } from './settings-controls';
+import { SettingsChoice, SettingsTimeField, SettingsToggleRow } from './settings-controls';
 
 interface Props {
   readonly settings: SnoreResponseSettings;
@@ -24,7 +24,21 @@ export function SnoreResponseControls({ settings, capabilities, onChange }: Prop
   const { colors } = useAppTheme();
   const [testResult, setTestResult] = useState<string | null>(null);
   const [testing, setTesting] = useState(false);
+  const [quietText, setQuietText] = useState({
+    start: formatMinuteOfDay(settings.quietHours.startMinute),
+    end: formatMinuteOfDay(settings.quietHours.endMinute),
+  });
   const options = modeOptions(capabilities);
+
+  // Commit only valid clock times; an invalid entry keeps the last good value.
+  const updateQuiet = (field: 'start' | 'end', text: string) => {
+    setQuietText((current) => ({ ...current, [field]: text }));
+    const minute = parseClockTime(text);
+    if (minute !== null) {
+      onChange({ ...settings, quietHours: { ...settings.quietHours, [field === 'start' ? 'startMinute' : 'endMinute']: minute } });
+    }
+  };
+  const quietInvalid = settings.quietHours.enabled && (parseClockTime(quietText.start) === null || parseClockTime(quietText.end) === null);
   const unavailable = options.filter((option) => !option.available && option.unavailableReason);
   const usesCue = settings.mode !== 'detection_only';
 
@@ -98,6 +112,21 @@ export function SnoreResponseControls({ settings, capabilities, onChange }: Prop
             {maxResponseOptions.map((n) => (
               <SettingsChoice key={n} label={String(n)} selected={settings.maxResponsesPerSession === n} onPress={() => onChange({ ...settings, maxResponsesPerSession: n })} />
             ))}
+          </View>
+          <View style={styles.gap}>
+            <SettingsToggleRow
+              title="Quiet hours"
+              description="No response is played between these times (detection and recording continue). The range may cross midnight."
+              value={settings.quietHours.enabled}
+              onChange={(enabled) => onChange({ ...settings, quietHours: { ...settings.quietHours, enabled } })}
+            />
+            {settings.quietHours.enabled ? (
+              <>
+                <SettingsTimeField label="Quiet from" value={quietText.start} onChange={(text) => updateQuiet('start', text)} />
+                <SettingsTimeField label="Quiet until" value={quietText.end} onChange={(text) => updateQuiet('end', text)} />
+                {quietInvalid ? <Text accessibilityRole="alert" style={styles.helper}>Enter times as HH:MM (24-hour). The last valid times are in use.</Text> : null}
+              </>
+            ) : null}
           </View>
           <Pressable accessibilityRole="button" disabled={testing} onPress={() => void runTest()} style={[styles.test, testing && styles.disabled, { borderColor: colors.accent }]}>
             <Text style={[styles.testText, { color: colors.accent }]}>{testing ? 'Testing…' : 'Test this response now'}</Text>

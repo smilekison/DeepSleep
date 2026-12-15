@@ -4,6 +4,7 @@ import { ActivityIndicator, Alert, Pressable, SafeAreaView, ScrollView, StyleShe
 import { deleteSessionAndAudio, listRecentSessions, type StoredSession } from '@/services/session-store';
 import { useAppTheme } from '@/theme/use-app-theme';
 import { nativeCapture } from '@/platform/audio/native-capture';
+import { exportLocalData } from '@/services/local-export';
 
 function duration(seconds: number): string {
   const hours = Math.floor(seconds / 3600);
@@ -19,6 +20,22 @@ export default function HistoryScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const exportData = useCallback(async () => {
+    setExporting(true);
+    setNotice(null);
+    setError(null);
+    try {
+      const result = await exportLocalData();
+      setNotice(`Exported ${result.sessions} session(s) without audio.`);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'The export could not be created.');
+    } finally {
+      setExporting(false);
+    }
+  }, []);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -102,6 +119,10 @@ export default function HistoryScreen() {
             </Pressable>
           </View>
         ))}
+        {notice ? <Text accessibilityRole="alert" style={[styles.body, { color: colors.accent }]}>{notice}</Text> : null}
+        <Pressable accessibilityRole="button" disabled={exporting} onPress={() => void exportData()} style={[styles.deleteButton, exporting && styles.disabled]}>
+          <Text style={[styles.deleteText, { color: colors.accent }]}>{exporting ? 'Preparing export…' : 'Export my data (no audio)'}</Text>
+        </Pressable>
         <Link href="/session" style={styles.link}>Back to sleep recording</Link>
         <Link href="/settings" style={styles.link}>Privacy and retention settings</Link>
       </ScrollView>
