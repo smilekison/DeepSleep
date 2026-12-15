@@ -60,7 +60,9 @@
       "supportsTablet": false,
       "infoPlist": {
         "NSMicrophoneUsageDescription": "DeepSleep records sounds near your bed during a sleep tracking session to identify possible overnight sounds. This may include other people; obtain consent as required by local law."
-      }
+      },
+      "bundleIdentifier": "com.smilekisan.deepsleep",
+      "buildNumber": "1"
     },
     "android": {
       "permissions": [

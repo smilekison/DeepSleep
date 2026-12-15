@@ -1,0 +1,55 @@
+name: iOS build and Swift core tests
+
+# Compile-only verification. CI cannot prove microphone, background or haptic behaviour:
+# that needs a physical iPhone (docs/DEVICE-TESTING-PLAN.md).
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'apps/mobile/**'
+      - 'packages/domain/**'
+      - '.github/workflows/ios-build.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  swift-core-tests:
+    name: Swift core tests (shared vectors)
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: swift test
+        working-directory: apps/mobile/modules/deep-sleep-audio/ios
+        run: swift test
+
+  ios-simulator-build:
+    name: Prebuild and compile for iOS Simulator (unsigned)
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.13.0
+      - run: npm install --global npm@11.6.2
+      - run: npm install --no-audit --no-fund
+      - name: Generate native iOS project (also downloads and verifies the YAMNet model)
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform ios --no-install
+      - name: Install pods
+        working-directory: apps/mobile/ios
+        run: pod install
+      - name: Build for simulator without signing
+        working-directory: apps/mobile/ios
+        run: |
+          xcodebuild -workspace DeepSleep.xcworkspace -scheme DeepSleep \
+            -sdk iphonesimulator -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build
