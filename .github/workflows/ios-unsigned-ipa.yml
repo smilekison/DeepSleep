@@ -1,0 +1,66 @@
+name: iOS unsigned IPA (for sideloading)
+
+# Produces an UNSIGNED device build packaged as an .ipa. It is not installable as-is: re-sign it on
+# your own computer with a free or paid Apple ID using Sideloadly or AltStore (see
+# docs/IPHONE-SIDELOAD-TESTING.md). Nothing here proves the app works on an iPhone; only testing does.
+# Manual trigger only, because macOS runner minutes are expensive.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-ipa:
+    name: Build unsigned device IPA
+    runs-on: macos-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.13.0
+      - run: npm install --global npm@11.6.2
+      - run: npm install --no-audit --no-fund
+      - name: Generate native iOS project (also downloads and verifies the YAMNet model)
+        working-directory: apps/mobile
+        env:
+          CI: '1'
+        run: npx expo prebuild --platform ios --no-install
+      - name: Install pods
+        working-directory: apps/mobile/ios
+        run: pod install
+      - name: Build Release for devices without signing
+        working-directory: apps/mobile/ios
+        run: |
+          set -euo pipefail
+          xcodebuild -workspace DeepSleep.xcworkspace -scheme DeepSleep \
+            -sdk iphoneos -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build
+      - name: Package .ipa
+        working-directory: apps/mobile/ios
+        run: |
+          set -euo pipefail
+          APP="$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' -type d | head -n 1)"
+          test -d "$APP"
+          rm -rf Payload DeepSleep-unsigned.ipa
+          mkdir Payload
+          cp -R "$APP" Payload/
+          # Fail loudly if the verified model or the module did not make it into the bundle.
+          find Payload -name 'yamnet.tflite' | grep -q . || { echo "yamnet.tflite missing from the app bundle"; exit 1; }
+          zip -qry DeepSleep-unsigned.ipa Payload
+          ls -l DeepSleep-unsigned.ipa
+          shasum -a 256 DeepSleep-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deepsleep-ios-unsigned-ipa
+          path: apps/mobile/ios/DeepSleep-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14
