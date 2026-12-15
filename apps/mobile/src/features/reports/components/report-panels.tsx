@@ -25,7 +25,12 @@ export function SoundEventList({ events, colors, reviewingId, error, onReview }:
       {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
       {events.length === 0 ? (
         <Text style={[styles.empty, { color: colors.subtle }]}>No sound events exceeded the configured model thresholds in this saved session.</Text>
-      ) : events.map((event) => (
+      ) : events.map((event) => event.type === 'snore_response' ? (
+        <View key={event.id} style={[styles.event, { borderColor: colors.border }]}>
+          <Text style={[styles.eventTitle, { color: colors.text }]}>DeepSleep response · {event.label.replace(':', ' ').replace(/_/g, ' ')}</Text>
+          <Text style={[styles.body, { color: colors.muted }]}>{new Date(event.startedAtUtc).toLocaleTimeString()}{event.detail ? ' · ' + event.detail : ''}</Text>
+        </View>
+      ) : (
         <View key={event.id} style={[styles.event, { borderColor: colors.border }]}>
           <Text style={[styles.eventTitle, { color: colors.text }]}>{event.label} Â· {Math.round(event.score * 100)}% model score</Text>
           <Text style={[styles.body, { color: colors.muted }]}>{new Date(event.startedAtUtc).toLocaleTimeString()} â€“ {new Date(event.endedAtUtc).toLocaleTimeString()}</Text>
