@@ -1,0 +1,12 @@
+**/node_modules
+**/.next
+**/.expo
+apps/mobile/android
+apps/mobile/ios
+.git
+.github
+docs
+*.md
+.env*
+skills-lock.json
+**/*.tsbuildinfo

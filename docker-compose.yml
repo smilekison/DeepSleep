@@ -1,0 +1,10 @@
+# Web dashboard: `docker compose up --build` then open http://localhost:3000
+services:
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    image: deepsleep-web:latest
+    ports:
+      - '3000:3000'
+    restart: unless-stopped

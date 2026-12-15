@@ -9,6 +9,9 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/cn';
 
+/** Injected from package.json at build time; `npm run check:versions` keeps it equal to the mobile app. */
+const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION ?? 'unknown';
+
 const navigation = [
   { label: 'Overview', href: '/overview', icon: LayoutDashboard },
   { label: 'Phase 1 progress', href: '/progress', icon: Activity },
@@ -23,7 +26,7 @@ export function AppShell({ children }: Readonly<{ children: React.ReactNode }>) 
   const sidebar = (
     <div className="flex h-full flex-col">
       <Link href="/overview" className="flex items-center gap-3 px-6 py-7" onClick={() => setMobileOpen(false)}>
-        <div className="grid size-10 place-items-center rounded-2xl bg-[#245a48] text-white"><MoonStar size={21} /></div>
+        <div className="grid size-10 place-items-center rounded-2xl bg-[#2f3c7e] text-white"><MoonStar size={21} /></div>
         <div><p className="text-lg font-semibold tracking-tight">DeepSleep</p><p className="text-[10px] font-bold tracking-[.2em] text-[var(--muted)]">SLEEP INTELLIGENCE</p></div>
       </Link>
       <div className="px-4 pt-3">
@@ -32,7 +35,7 @@ export function AppShell({ children }: Readonly<{ children: React.ReactNode }>) 
           {navigation.map((item) => {
             const Icon = item.icon;
             const active = pathname === item.href || (item.href !== '/overview' && pathname.startsWith(item.href));
-            return <Link key={item.href} href={item.href} onClick={() => setMobileOpen(false)} className={cn('flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition-colors', active ? 'bg-[#e9f3ed] text-[#245a48]' : 'text-[#64736d] hover:bg-[#f4f7f5] hover:text-[#19352a]')}><Icon size={17} strokeWidth={1.8} />{item.label}</Link>;
+            return <Link key={item.href} href={item.href} onClick={() => setMobileOpen(false)} className={cn('flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition-colors', active ? 'bg-[#e6e9f6] text-[#2f3c7e]' : 'text-[#64736d] hover:bg-[#f4f7f5] hover:text-[#19352a]')}><Icon size={17} strokeWidth={1.8} />{item.label}</Link>;
           })}
         </nav>
       </div>
@@ -42,7 +45,7 @@ export function AppShell({ children }: Readonly<{ children: React.ReactNode }>) 
           <p className="mt-2 text-xs leading-5 text-[#75837d]">Reliable overnight capture. Honest insights. Privacy first.</p>
           <p className="mt-2 text-[10px] text-[#87948e]">Engineering workspace preview</p>
         </div>
-        <p className="px-2 pt-4 text-[10px] text-[#9aa59f]">DEEPSLEEP · DEVELOPMENT</p>
+        <p className="px-2 pt-4 text-[10px] text-[#6f7792]" data-testid="app-version">Version {APP_VERSION} (same as the mobile app)</p>
       </div>
     </div>
   );

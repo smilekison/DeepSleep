@@ -17,9 +17,9 @@ describe('Phase 1 progress catalogue', () => {
 
   it('calculates progress from complete statuses only', () => {
     const sample = [
-      { ...phaseOneFeatures[0], status: 'complete' as const },
-      { ...phaseOneFeatures[1], status: 'in-progress' as const },
-      { ...phaseOneFeatures[2], status: 'not-started' as const },
+      { ...phaseOneFeatures[0]!, status: 'complete' as const },
+      { ...phaseOneFeatures[1]!, status: 'in-progress' as const },
+      { ...phaseOneFeatures[2]!, status: 'not-started' as const },
     ];
     expect(getFeatureSummary(sample)).toMatchObject({ total: 3, complete: 1, inProgress: 1, notStarted: 1, percent: 33 });
   });

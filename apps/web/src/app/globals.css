@@ -6,8 +6,8 @@
   --muted: #71817b;
   --line: #e6ece8;
   --paper: #f6f8f6;
-  --green: #245a48;
-  --mint: #e9f3ed;
+  --green: #2f3c7e;
+  --mint: #e6e9f6;
 }
 * { box-sizing: border-box; }
 html { min-height: 100%; background: var(--paper); }

@@ -2,6 +2,7 @@ node_modules/
 **/node_modules/
 .next/
 .expo/
+.claude/
 .expo-shared/
 dist/
 build/
@@ -21,3 +22,4 @@ android/.gradle/
 android/build/
 android/app/build/
 .DS_Store
+*.tsbuildinfo
