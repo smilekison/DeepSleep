@@ -1,6 +1,6 @@
 # Generated Expo native projects
-android/
-ios/
+/android/
+/ios/
 .expo/
 .expo-shared/
 
@@ -8,3 +8,6 @@ ios/
 build/
 dist/
 coverage/
+
+# Downloaded + SHA-256 verified at prebuild
+modules/deep-sleep-audio/ios/Resources/

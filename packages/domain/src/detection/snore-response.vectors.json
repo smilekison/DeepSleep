@@ -1,0 +1,147 @@
+{
+  "description": "Shared conformance vectors for SnoreResponseGate. The TypeScript, Kotlin and Swift ports must produce these reasons. Each window is [atMs, snoreScore, sessionActive, minuteOfDay].",
+  "cases": [
+    {
+      "name": "needs two consecutive qualifying windows",
+      "enabled": true,
+      "settings": {
+        "mode": "ambient",
+        "minConfidence": 0.4,
+        "consecutiveWindows": 2,
+        "cooldownSeconds": 60,
+        "maxResponsesPerSession": 3,
+        "durationSeconds": 10,
+        "quietHours": { "enabled": false, "startMinute": 0, "endMinute": 0 }
+      },
+      "windows": [
+        [1000, 0.9, true, 120],
+        [2000, 0.9, true, 120]
+      ],
+      "expected": ["confirming", "respond"]
+    },
+    {
+      "name": "a single uncertain window never responds and resets confirmation",
+      "enabled": true,
+      "settings": {
+        "mode": "ambient",
+        "minConfidence": 0.4,
+        "consecutiveWindows": 2,
+        "cooldownSeconds": 60,
+        "maxResponsesPerSession": 3,
+        "durationSeconds": 10,
+        "quietHours": { "enabled": false, "startMinute": 0, "endMinute": 0 }
+      },
+      "windows": [
+        [1000, 0.9, true, 120],
+        [2000, 0.1, true, 120],
+        [3000, 0.9, true, 120]
+      ],
+      "expected": ["confirming", "below_threshold", "confirming"]
+    },
+    {
+      "name": "cooldown and max responses limit repetition",
+      "enabled": true,
+      "settings": {
+        "mode": "vibration",
+        "minConfidence": 0.4,
+        "consecutiveWindows": 1,
+        "cooldownSeconds": 30,
+        "maxResponsesPerSession": 2,
+        "durationSeconds": 5,
+        "quietHours": { "enabled": false, "startMinute": 0, "endMinute": 0 }
+      },
+      "windows": [
+        [0, 0.9, true, 120],
+        [10000, 0.9, true, 120],
+        [31000, 0.9, true, 120],
+        [70000, 0.9, true, 120]
+      ],
+      "expected": ["respond", "cooldown", "respond", "max_responses"]
+    },
+    {
+      "name": "no new response while one is still playing",
+      "enabled": true,
+      "settings": {
+        "mode": "ambient",
+        "minConfidence": 0.4,
+        "consecutiveWindows": 1,
+        "cooldownSeconds": 30,
+        "maxResponsesPerSession": 5,
+        "durationSeconds": 20,
+        "quietHours": { "enabled": false, "startMinute": 0, "endMinute": 0 }
+      },
+      "windows": [
+        [0, 0.9, true, 120],
+        [5000, 0.9, true, 120]
+      ],
+      "expected": ["respond", "response_active"]
+    },
+    {
+      "name": "paused or stopped sessions never respond",
+      "enabled": true,
+      "settings": {
+        "mode": "ambient",
+        "minConfidence": 0.4,
+        "consecutiveWindows": 1,
+        "cooldownSeconds": 30,
+        "maxResponsesPerSession": 5,
+        "durationSeconds": 20,
+        "quietHours": { "enabled": false, "startMinute": 0, "endMinute": 0 }
+      },
+      "windows": [
+        [0, 0.99, false, 120],
+        [1000, 0.99, true, 120]
+      ],
+      "expected": ["session_inactive", "respond"]
+    },
+    {
+      "name": "quiet hours wrapping midnight suppress the response",
+      "enabled": true,
+      "settings": {
+        "mode": "ambient",
+        "minConfidence": 0.4,
+        "consecutiveWindows": 1,
+        "cooldownSeconds": 30,
+        "maxResponsesPerSession": 5,
+        "durationSeconds": 5,
+        "quietHours": { "enabled": true, "startMinute": 1380, "endMinute": 360 }
+      },
+      "windows": [
+        [0, 0.9, true, 1400],
+        [1000, 0.9, true, 30],
+        [2000, 0.9, true, 720]
+      ],
+      "expected": ["quiet_hours", "quiet_hours", "respond"]
+    },
+    {
+      "name": "disabled and detection-only modes only detect",
+      "enabled": false,
+      "settings": {
+        "mode": "ambient",
+        "minConfidence": 0.4,
+        "consecutiveWindows": 1,
+        "cooldownSeconds": 30,
+        "maxResponsesPerSession": 5,
+        "durationSeconds": 5,
+        "quietHours": { "enabled": false, "startMinute": 0, "endMinute": 0 }
+      },
+      "windows": [[0, 0.9, true, 120]],
+      "expected": ["disabled"]
+    },
+    {
+      "name": "detection-only mode",
+      "enabled": true,
+      "settings": {
+        "mode": "detection_only",
+        "minConfidence": 0.4,
+        "consecutiveWindows": 1,
+        "cooldownSeconds": 30,
+        "maxResponsesPerSession": 5,
+        "durationSeconds": 5,
+        "quietHours": { "enabled": false, "startMinute": 0, "endMinute": 0 }
+      },
+      "windows": [[0, 0.9, true, 120]],
+      "expected": ["detection_only"]
+    }
+  ]
+}

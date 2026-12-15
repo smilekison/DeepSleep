@@ -99,6 +99,9 @@ jobs:
             ln -s android-37.0 "$ANDROID_HOME/platforms/android-37"
           fi
           test -s "$ANDROID_HOME/platforms/android-37/android.jar"
+      - name: Run native module unit tests (response gate conformance)
+        working-directory: apps/mobile/android
+        run: ./gradlew --no-daemon --stacktrace :deep-sleep-audio:testDebugUnitTest
       - name: Build minified arm64 release APK
         working-directory: apps/mobile/android
         run: ./gradlew --no-daemon --stacktrace --build-cache --parallel --max-workers=2 -PreactNativeArchitectures=arm64-v8a assembleRelease

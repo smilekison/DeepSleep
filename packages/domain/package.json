@@ -10,7 +10,8 @@
     "./privacy": "./src/privacy/index.ts",
     "./events": "./src/events/index.ts",
     "./reports": "./src/reports/index.ts",
-    "./settings": "./src/settings/index.ts"
+    "./settings": "./src/settings/index.ts",
+    "./detection": "./src/detection/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

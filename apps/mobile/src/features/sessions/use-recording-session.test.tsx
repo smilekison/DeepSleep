@@ -7,6 +7,7 @@ import { AudioModule } from 'expo-audio';
 import { hasCurrentRecordingConsent, readRecordingConsent, withdrawRecordingConsent } from '@/services/recording-consent';
 import { loadLatestSession, saveCaptureSegment, saveSessionRecord } from '@/services/session-store';
 import { loadPreferences } from '@/services/preferences';
+import { syncNativeResponse } from '@/services/native-response-sync';
 import { nativeCapture } from '@/platform/audio/native-capture';
 
 jest.mock('expo-audio', () => ({
@@ -17,6 +18,7 @@ jest.mock('@/services/session-store', () => ({
   saveSessionRecord: jest.fn().mockResolvedValue(undefined),
   saveCaptureSegment: jest.fn().mockResolvedValue(undefined),
 }));
+jest.mock('@/services/native-response-sync', () => ({ syncNativeResponse: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('@/services/preferences', () => ({ loadPreferences: jest.fn().mockResolvedValue({ maxSessionDurationHours: 8 }) }));
 jest.mock('@/services/recording-consent', () => ({
   hasCurrentRecordingConsent: jest.fn(),
@@ -68,6 +70,9 @@ describe('native recording provider', () => {
     const { result } = await mountRecordingHook();
     await act(async () => { await result.current.start(); });
     expect(nativeCapture.start).toHaveBeenCalledWith(expect.stringMatching(/^sleep-/), 'v1');
+    // Saved retention/response choices reach the native layer before capture starts.
+    expect(syncNativeResponse).toHaveBeenCalledTimes(1);
+    expect((syncNativeResponse as jest.Mock).mock.invocationCallOrder[0]!).toBeLessThan((nativeCapture.start as jest.Mock).mock.invocationCallOrder[0]!);
     expect(result.current.snapshot.status).toBe('recording');
     expect(saveSessionRecord).toHaveBeenCalledWith(expect.objectContaining({ status: 'recording' }));
   });
