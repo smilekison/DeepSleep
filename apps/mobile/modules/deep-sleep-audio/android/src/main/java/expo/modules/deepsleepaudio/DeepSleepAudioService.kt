@@ -609,6 +609,23 @@ class DeepSleepAudioService : Service() {
       }
     }
 
+    /**
+     * Removes only the encrypted audio (chunks, temporary files, manifest) and keeps the sound-event
+     * timeline. Returns false if any audio file remained.
+     */
+    fun deleteSessionAudio(context: Context, id: String): Boolean {
+      require(id.matches(Regex("[A-Za-z0-9_-]{1,80}"))) { "Invalid session identifier." }
+      val directory = File(context.filesDir, "sleep-audio/$id")
+      if (!directory.exists()) return true
+      if (!directory.canonicalPath.startsWith(File(context.filesDir, "sleep-audio").canonicalPath + File.separator)) {
+        throw SecurityException("Refusing to delete outside the audio storage directory.")
+      }
+      val audioFiles = directory.listFiles { file ->
+        file.isFile && (file.name.startsWith("chunk-") || file.name == "manifest.json" || file.name == "manifest.json.tmp")
+      } ?: return false
+      return audioFiles.map { it.delete() }.all { it }
+    }
+
     fun deleteSession(context: Context, id: String): Boolean {
       require(id.matches(Regex("[A-Za-z0-9_-]{1,80}"))) { "Invalid session identifier." }
       val directory = File(context.filesDir, "sleep-audio/$id")

@@ -48,6 +48,10 @@ public class DeepSleepAudioModule: Module {
       try CaptureController.shared.updateReview(sessionId: sessionId, eventId: eventId, state: reviewState)
     }
 
+    AsyncFunction("deleteSessionAudio") { (sessionId: String) in
+      try CaptureController.shared.deleteSessionAudio(sessionId)
+    }
+
     AsyncFunction("deleteSession") { (sessionId: String) in
       try CaptureController.shared.deleteSession(sessionId)
     }

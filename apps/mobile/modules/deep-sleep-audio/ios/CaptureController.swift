@@ -215,6 +215,17 @@ final class CaptureController {
     try queue.sync { try (store ?? SessionStore()).updateReview(sessionId: sessionId, eventId: eventId, state: state) }
   }
 
+  func deleteSessionAudio(_ id: String) throws {
+    try queue.sync {
+      if sessionId == id, [.recording, .paused, .preparing, .finalising, .interrupted].contains(status) {
+        throw CaptureError("Stop this session before deleting its audio.")
+      }
+      guard try (store ?? SessionStore()).deleteSessionAudio(id) else {
+        throw CaptureError("Unable to delete all encrypted audio chunks for this session.")
+      }
+    }
+  }
+
   func deleteSession(_ id: String) throws {
     try queue.sync {
       if sessionId == id, [.recording, .paused, .preparing, .finalising, .interrupted].contains(status) {
